@@ -2,7 +2,10 @@ package io.github.gcbond.openhc.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -44,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,7 +63,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -80,7 +86,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.gcbond.openhc.R
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // 首页和设置页共用的控件。全部自己画（不用系统开关、单选框），统一跟随主应用主题配色。
 
@@ -824,36 +832,80 @@ private fun PillSwitch(checked: Boolean, enabled: Boolean, onCheckedChange: (Boo
     )
 }
 
-/** 分段选择：选中的那段蓝底白字，其余是底槽上的普通字。[fill] 为真时各段等宽铺满，否则按字宽。 */
+/** 分段选择：选中胶囊在主色滑块上平滑滑动，文字颜色同步过渡。[fill] 为真时各段等宽铺满，否则按字宽。 */
 @Composable
 private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier, fill: Boolean) {
     val compact = LocalCompact.current
-    Row(
+    val density = LocalDensity.current
+    val itemHeight = if (compact) 36.dp else 42.dp
+    val bounds = remember { mutableStateMapOf<Int, Rect>() }
+    val indicatorLeft = remember { Animatable(0f) }
+    val indicatorWidth = remember { Animatable(0f) }
+    var indicatorReady by remember { mutableStateOf(false) }
+    val targetRect = bounds[selected.coerceIn(0, options.lastIndex)]
+
+    LaunchedEffect(targetRect) {
+        val rect = targetRect ?: return@LaunchedEffect
+        if (!indicatorReady) {
+            indicatorLeft.snapTo(rect.left)
+            indicatorWidth.snapTo(rect.width)
+            indicatorReady = true
+        } else {
+            val spec = spring<Float>(dampingRatio = 0.82f, stiffness = 700f)
+            kotlinx.coroutines.coroutineScope {
+                launch { indicatorLeft.animateTo(rect.left, spec) }
+                launch { indicatorWidth.animateTo(rect.width, spec) }
+            }
+        }
+    }
+
+    Box(
         modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(Palette.SegmentBackground)
-            .padding(3.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+            .background(Palette.SegmentBackground),
     ) {
-        options.forEachIndexed { index, label ->
-            val on = index == selected
-            Box(
-                (if (fill) Modifier.weight(1f) else Modifier.widthIn(min = if (compact) 60.dp else 72.dp))
-                    .heightIn(min = if (compact) 36.dp else 42.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (on) Palette.On else Color.Transparent)
-                    .selectable(selected = on, role = Role.RadioButton) { onSelect(index) }
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    style = UiType.option(compact).copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal),
-                    color = if (on) Palette.OnAccent else Palette.Text2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        Box(Modifier.padding(3.dp)) {
+            if (indicatorReady) {
+                Box(
+                    Modifier
+                        .offset { IntOffset(indicatorLeft.value.roundToInt(), 0) }
+                        .width(with(density) { indicatorWidth.value.toDp() })
+                        .height(itemHeight)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Palette.On),
                 )
+            }
+            Row(
+                (if (fill) Modifier.fillMaxWidth() else Modifier).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                options.forEachIndexed { index, label ->
+                    val on = index == selected
+                    val textColor by animateColorAsState(
+                        targetValue = if (on) Palette.OnAccent else Palette.Text2,
+                        animationSpec = tween(180),
+                        label = "分段文字颜色",
+                    )
+                    Box(
+                        (if (fill) Modifier.weight(1f) else Modifier.widthIn(min = if (compact) 60.dp else 72.dp))
+                            .heightIn(min = itemHeight)
+                            .onGloballyPositioned { coords ->
+                                val rect = coords.boundsInParent()
+                                if (bounds[index] != rect) bounds[index] = rect
+                            }
+                            .selectable(selected = on, role = Role.RadioButton) { onSelect(index) }
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label,
+                            style = UiType.option(compact).copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal),
+                            color = textColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
     }
