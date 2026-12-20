@@ -64,7 +64,7 @@ internal class HomeActions(
 private val WIDE_CARD_MIN = 640.dp
 
 /**
- * 首页：顶栏左边「设置」，右边「返回」；下面一张「连接手机」卡片，页脚是当前模式和版本。
+ * 首页：顶栏左边「返回」，右边「设置」；下面一张「连接手机」卡片，页脚是当前模式和版本。
  * 缺身份参数、或车机 WiFi 要车主自己打开时，卡片上面一条提示。
  *
  * 卡片不分有线、无线：空闲时写两种连法（点「开始连接」扫码、插数据线），按钮是「开始连接」（走无线扫码）；
@@ -131,12 +131,12 @@ internal fun HomeScreen(
     }
 }
 
-/** 顶栏：左边「设置」，右边「返回」，点击返回关闭本界面回到主应用高级页。 */
+/** 顶栏：左边「返回」，点击关闭本界面回到主应用高级页；右边「设置」。 */
 @Composable
 private fun HomeTopBar(onOpenSettings: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     TopBar(
-        start = { TopBarButton(stringResource(R.string.action_settings), onOpenSettings, glyph = Glyphs.Gear) },
-        end = { TopBarButton(stringResource(R.string.action_back), onBack, glyph = Glyphs.Back) },
+        start = { TopBarButton(stringResource(R.string.action_back), onBack, glyph = Glyphs.Back) },
+        end = { TopBarButton(stringResource(R.string.action_settings), onOpenSettings, glyph = Glyphs.Gear) },
         modifier = modifier,
     )
 }
