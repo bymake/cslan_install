@@ -64,7 +64,7 @@ internal class HomeActions(
 private val WIDE_CARD_MIN = 640.dp
 
 /**
- * 首页：顶栏左边应用名、正中深浅色切换、右边「设置」；下面一张「连接手机」卡片，页脚是当前模式和版本。
+ * 首页：顶栏左边「设置」，右边「返回」；下面一张「连接手机」卡片，页脚是当前模式和版本。
  * 缺身份参数、或车机 WiFi 要车主自己打开时，卡片上面一条提示。
  *
  * 卡片不分有线、无线：空闲时写两种连法（点「开始连接」扫码、插数据线），按钮是「开始连接」（走无线扫码）；
@@ -80,6 +80,7 @@ internal fun HomeScreen(
     wirelessActions: WirelessActions,
     onShowProjection: () -> Unit,
     onOpenSettings: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { WirelessPreferences(context) }
@@ -106,7 +107,7 @@ internal fun HomeScreen(
                     .then(if (fill) Modifier else Modifier.verticalScroll(rememberScrollState()))
                     .padding(horizontal = side),
             ) {
-                HomeTopBar(onOpenSettings, Modifier.padding(top = if (compact) 10.dp else 18.dp))
+                HomeTopBar(onOpenSettings, onBack, Modifier.padding(top = if (compact) 10.dp else 18.dp))
                 IdentityHomeNotice(identity, Modifier.padding(top = gap))
                 WifiRestoreCard(Modifier.padding(top = gap))
                 HomeBanners(wiredState, wireless, wiredOnly, wirelessActions, Modifier.padding(top = gap))
@@ -130,15 +131,12 @@ internal fun HomeScreen(
     }
 }
 
-/** 顶栏：左边「设置」（靠近驾驶位，和设置页的「返回」同一位置），正中深浅色切换，右边应用标记和名称。 */
+/** 顶栏：左边「设置」，右边「返回」，点击返回关闭本界面回到主应用高级页。 */
 @Composable
-private fun HomeTopBar(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+private fun HomeTopBar(onOpenSettings: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     TopBar(
         start = { TopBarButton(stringResource(R.string.action_settings), onOpenSettings, glyph = Glyphs.Gear) },
-        end = {
-            AppMark()
-            PageTitle(stringResource(R.string.app_name))
-        },
+        end = { TopBarButton(stringResource(R.string.action_back), onBack, glyph = Glyphs.Back) },
         modifier = modifier,
     )
 }

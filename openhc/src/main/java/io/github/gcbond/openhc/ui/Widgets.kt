@@ -82,7 +82,7 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.gcbond.openhc.R
 import kotlinx.coroutines.delay
 
-// 首页和设置页共用的控件。全部自己画（不用系统开关、单选框），深浅两套配色下样子才可控。
+// 首页和设置页共用的控件。全部自己画（不用系统开关、单选框），统一跟随主应用主题配色。
 
 // ------------------------------------------------------------------ 页面骨架
 
@@ -99,69 +99,44 @@ internal fun PageTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** 首页左上角的应用标记：蓝底圆角方块里「HC」。 */
-@Composable
-internal fun AppMark(modifier: Modifier = Modifier) {
-    val compact = LocalCompact.current
-    Box(
-        modifier
-            .size(if (compact) 36.dp else 42.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Palette.On),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("HC", style = TextStyle(fontSize = if (compact) 14.sp else 16.sp, fontWeight = FontWeight.Bold), color = Palette.OnAccent)
-    }
-}
-
-/** 顶栏的「设置」「返回」：图标加字的圆角按钮。 */
+/** 顶栏的「设置」「返回」：与主应用一致的 Apple 风格次要按钮。 */
 @Composable
 internal fun TopBarButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, glyph: ImageVector? = null) {
     val compact = LocalCompact.current
-    Row(
-        modifier
-            .heightIn(min = if (compact) 44.dp else 50.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Palette.Button)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = if (glyph != null) 14.dp else 18.dp, end = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    AppleButtonSurface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = if (compact) 44.dp else 50.dp),
+        shape = RoundedCornerShape(14.dp),
+        primary = false,
     ) {
-        if (glyph != null) Icon(glyph, contentDescription = null, tint = Palette.ButtonText, modifier = Modifier.size(22.dp))
-        Text(text, style = UiType.topButton, color = Palette.ButtonText, maxLines = 1)
-    }
-}
-
-/**
- * 顶栏：左边 [start]，右边 [end]，正中是深浅色切换。宽度不够把切换摆正中时（竖屏、小屏），切换挪到右边那组的前面。
- */
-@Composable
-internal fun TopBar(start: @Composable RowScope.() -> Unit, end: @Composable RowScope.() -> Unit, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        if (maxWidth >= TOP_BAR_CENTERED_MIN) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, content = start)
-                ThemeToggle()
-                Row(
-                    Modifier.align(Alignment.CenterEnd),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    content = end,
-                )
-            }
-        } else {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = start)
-                ThemeToggle(Modifier.padding(horizontal = 8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = end)
-            }
+        Row(
+            Modifier.padding(
+                start = if (glyph != null) 14.dp else 18.dp,
+                end = 18.dp,
+                top = if (compact) 8.dp else 10.dp,
+                bottom = if (compact) 8.dp else 10.dp,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (glyph != null) Icon(glyph, contentDescription = null, tint = Palette.ButtonText, modifier = Modifier.size(22.dp))
+            Text(text, style = UiType.topButton, color = Palette.ButtonText, maxLines = 1)
         }
     }
 }
 
-/** 顶栏宽到这个值才把深浅色切换摆在正中（两边各留得下标题和按钮）。 */
-private val TOP_BAR_CENTERED_MIN = 720.dp
+/** 顶栏：左边 [start]，右边 [end]，不再提供独立深浅色切换。 */
+@Composable
+internal fun TopBar(start: @Composable RowScope.() -> Unit, end: @Composable RowScope.() -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = start)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            content = end,
+        )
+    }
+}
 
 /** 圆角卡片：首页的无线、有线两张。 */
 @Composable
@@ -218,16 +193,19 @@ internal fun WarnBanner(text: String, modifier: Modifier = Modifier, action: Str
         Icon(Glyphs.Alert, contentDescription = null, tint = Palette.Warn, modifier = Modifier.size(20.dp))
         Text(text, style = UiType.hint.copy(fontSize = if (compact) 14.sp else 15.sp), color = Palette.Text, modifier = Modifier.weight(1f))
         if (action != null && onAction != null) {
-            Box(
-                Modifier
-                    .heightIn(min = 40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(1.dp, Palette.Warn, RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Button, onClick = onAction)
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
+            AppleButtonSurface(
+                onClick = onAction,
+                modifier = Modifier.heightIn(min = 40.dp),
+                shape = RoundedCornerShape(12.dp),
+                primary = false,
             ) {
-                Text(action, style = UiType.action(compact), color = Palette.Warn, maxLines = 1)
+                Text(
+                    action,
+                    style = UiType.action(compact),
+                    color = Palette.Warn,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
             }
         }
     }
@@ -235,7 +213,7 @@ internal fun WarnBanner(text: String, modifier: Modifier = Modifier, action: Str
 
 // ------------------------------------------------------------------ 按钮
 
-/** 大按钮：连接相关的主要操作（开始、回到投屏画面）蓝底白字，次要的（停止）灰底。 */
+/** 大按钮：连接相关的主要操作（开始、回到投屏画面）主色渐变，次要的（停止）灰底；与主应用按钮样式一致。 */
 @Composable
 internal fun PillButton(
     text: String,
@@ -246,29 +224,28 @@ internal fun PillButton(
     wide: Boolean = false,
 ) {
     val compact = LocalCompact.current
-    Box(
-        modifier
+    AppleButtonSurface(
+        onClick = onClick,
+        enabled = enabled,
+        primary = primary,
+        modifier = modifier
             .widthIn(min = if (wide) (if (compact) 240.dp else 320.dp) else if (compact) 140.dp else 180.dp)
-            .heightIn(min = if (compact) 46.dp else 56.dp)
-            .alpha(if (enabled) 1f else DISABLED_ALPHA)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (primary) Palette.On else Palette.Button)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
+            .heightIn(min = if (compact) 46.dp else 56.dp),
+        shape = RoundedCornerShape(16.dp),
     ) {
         Text(
             text,
             style = UiType.pill.copy(fontSize = if (compact) 17.sp else 19.sp),
             color = if (primary) Palette.OnAccent else Palette.ButtonText,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 24.dp),
         )
     }
 }
 
 internal enum class ActionKind { NORMAL, PRIMARY, DANGER }
 
-/** 设置页行内、弹框里的小按钮（保存、清除、试听、知道了等）。 */
+/** 设置页行内、弹框里的小按钮（保存、清除、试听、知道了等），沿用主应用 Apple 按钮样式。 */
 @Composable
 internal fun ActionButton(
     text: String,
@@ -277,22 +254,25 @@ internal fun ActionButton(
     kind: ActionKind = ActionKind.NORMAL,
     enabled: Boolean = true,
 ) {
-    val (background, foreground) = when (kind) {
-        ActionKind.NORMAL -> Palette.Button to Palette.ButtonText
-        ActionKind.PRIMARY -> Palette.On to Palette.OnAccent
-        ActionKind.DANGER -> Palette.Warn to Palette.Background
+    val foreground = when (kind) {
+        ActionKind.NORMAL -> Palette.ButtonText
+        ActionKind.PRIMARY -> Palette.OnAccent
+        ActionKind.DANGER -> Palette.OnError
     }
-    Box(
-        modifier
-            .heightIn(min = 42.dp)
-            .alpha(if (enabled) 1f else DISABLED_ALPHA)
-            .clip(RoundedCornerShape(12.dp))
-            .background(background)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
+    AppleButtonSurface(
+        onClick = onClick,
+        enabled = enabled,
+        primary = kind == ActionKind.PRIMARY,
+        destructive = kind == ActionKind.DANGER,
+        modifier = modifier.heightIn(min = 42.dp),
+        shape = RoundedCornerShape(12.dp),
     ) {
-        Text(text, style = UiType.action(LocalCompact.current), color = foreground)
+        Text(
+            text,
+            style = UiType.action(LocalCompact.current),
+            color = foreground,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+        )
     }
 }
 
@@ -432,7 +412,7 @@ internal fun SwitchRow(
     ) {
         RowTexts(title, summary, description, note, noteWarn, onNoteClick, Modifier.weight(1f))
         Spacer(Modifier.width(16.dp))
-        PillSwitch(checked)
+        PillSwitch(checked, enabled = enabled, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -833,29 +813,15 @@ private fun HelpButton(shown: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 滑动开关：开 = 蓝色轨道、圆点在右；关 = 灰色轨道、圆点在左。 */
+/** 滑动开关：直接复用与主应用一致的 Apple 风格开关，颜色跟随统一主题。 */
 @Composable
-private fun PillSwitch(checked: Boolean) {
-    val compact = LocalCompact.current
-    val knob = if (compact) 22.dp else 26.dp
-    val trackWidth = if (compact) 46.dp else 54.dp
-    val inset = 3.dp
-    val x by animateDpAsState(if (checked) trackWidth - knob - inset else inset, label = "开关圆点")
-    Box(
-        Modifier
-            .size(trackWidth, knob + inset * 2)
-            .clip(RoundedCornerShape(percent = 50))
-            .background(if (checked) Palette.On else Palette.SwitchOff),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Box(
-            Modifier
-                .offset { IntOffset(x.roundToPx(), 0) }
-                .size(knob)
-                .clip(CircleShape)
-                .background(Color.White),
-        )
-    }
+private fun PillSwitch(checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    AppleSwitch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        compact = LocalCompact.current,
+    )
 }
 
 /** 分段选择：选中的那段蓝底白字，其余是底槽上的普通字。[fill] 为真时各段等宽铺满，否则按字宽。 */

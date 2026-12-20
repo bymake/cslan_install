@@ -49,7 +49,7 @@ import io.github.gcbond.openhc.settings.AppSettings
 private val RAIL_MIN = 700.dp
 
 /**
- * 设置页：顶栏左边「返回」和「设置」，正中深浅色切换，右边一句生效说明。宽屏左边是分类目录（画面、连接方式、启动、
+ * 设置页：顶栏左边「返回」和「设置」，右边一句生效说明。宽屏左边是分类目录（画面、连接方式、启动、
  * 声音、方向盘按键、诊断），右边只显示选中的那一类；窄屏不排目录，各组从上到下排一列。版本行在最下面。
  * 大部分设置下次连接时生效，个别项（自动连接、开机启动等）在各自说明里写了；回首页时有连接正用着旧设置会弹框提醒
  * （见 [io.github.gcbond.openhc.settings.ReconnectReminder]）。
@@ -221,7 +221,7 @@ private fun NavItem(category: SettingsCategory, selected: Boolean, onClick: () -
     }
 }
 
-/** 顶栏：左边「返回」和「设置」，正中深浅色切换，右边一句生效说明（窄屏放到顶栏下面）。 */
+/** 顶栏：左边「返回」和「设置」，右边一句生效说明（窄屏放到顶栏下面）。 */
 @Composable
 private fun SettingsTopBar(onBack: () -> Unit, showHint: Boolean, modifier: Modifier = Modifier) {
     TopBar(

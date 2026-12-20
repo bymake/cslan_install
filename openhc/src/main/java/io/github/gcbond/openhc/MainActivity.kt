@@ -182,7 +182,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = AppSettings(this)
-        Palette.dark = settings.darkTheme
         val identity = IdentityLoader.load(this)
         val actions = HomeActions(
             onStart = { requestStart(StartKind.START) },
@@ -195,7 +194,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             OpenHcTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = Palette.Background) {
-                    AppRoot(controller, settings, identity, actions, wireless, wirelessStart)
+                    AppRoot(controller, settings, identity, actions, wireless, wirelessStart, onExit = { finish() })
                 }
             }
         }
@@ -349,6 +348,7 @@ private fun AppRoot(
     actions: HomeActions,
     wireless: WirelessController,
     wirelessStart: WirelessStartFlow,
+    onExit: () -> Unit,
 ) {
     val state by controller.state.collectAsState()
     val decoder by controller.decoder.collectAsState()
@@ -440,6 +440,7 @@ private fun AppRoot(
                 }
             },
             onOpenSettings = openSettings,
+            onBack = onExit,
         )
         Screen.SETTINGS -> {
             val screenSpec = remember { io.github.gcbond.openhc.connection.DisplayArea.screenFor(context, settings.fullScreen) }

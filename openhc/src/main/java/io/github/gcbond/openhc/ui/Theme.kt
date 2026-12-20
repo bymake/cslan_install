@@ -1,91 +1,108 @@
 package io.github.gcbond.openhc.ui
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.stringPreferencesKey
+import app.pwhs.core.data.local.dataStore
+import app.pwhs.core.domain.AppThemePreset
+import app.pwhs.core.domain.ThemeMode
+import app.pwhs.core.ui.theme.DarkExtendedColors
+import app.pwhs.core.ui.theme.ExtendedColors
+import app.pwhs.core.ui.theme.LightExtendedColors
+import app.pwhs.core.ui.theme.UniversalInstallerTheme
+import app.pwhs.core.ui.theme.getPresetColorScheme
+import kotlinx.coroutines.flow.map
 
-// 界面的配色、字号和几个公共尺寸。深色、浅色两套配色，页面顶上正中的太阳 / 月亮切换（见 [ThemeToggle]），默认深色。
+// 界面的配色、字号和几个公共尺寸。配色不再独立维护，统一读取主应用“设置 → 外观”的深浅模式与主题色。
 
 /**
- * 配色。各颜色按 [dark] 取深色或浅色那一套；[dark] 是快照状态，切换后读过它的界面都会重画，
- * 所以只能在组合、布局、绘制时读，不要存进 remember 或顶层常量。
+ * 配色。颜色全部取自主应用 [getPresetColorScheme] 与扩展色，由 [OpenHcTheme] 写入；
+ * 快照状态变化后读过它的界面都会重画，所以只能在组合、布局、绘制时读，不要存进 remember 或顶层常量。
  */
 internal object Palette {
-    /** 当前是不是深色。由 [MainActivity][io.github.gcbond.openhc.MainActivity] 按设置写入，[ThemeToggle] 切换。 */
-    var dark by mutableStateOf(true)
+    private var scheme by mutableStateOf(getPresetColorScheme(true, AppThemePreset.Orange))
+    private var extended by mutableStateOf<ExtendedColors>(DarkExtendedColors)
 
-    private fun pick(dark: Long, light: Long) = Color(if (this.dark) dark else light)
+    /** 当前是不是深色，由主应用的深浅外观设置决定。 */
+    var dark by mutableStateOf(true)
+        private set
+
+    fun apply(scheme: ColorScheme, dark: Boolean, extended: ExtendedColors) {
+        this.scheme = scheme
+        this.dark = dark
+        this.extended = extended
+    }
 
     /** 页面底色。 */
-    val Background get() = pick(0xFF0D1117, 0xFFF2F4F7)
+    val Background get() = scheme.background
 
     /** 卡片、分组框。 */
-    val Card get() = pick(0xFF161B22, 0xFFFFFFFF)
+    val Card get() = scheme.surface
 
     /** 卡片描边：浅色时白卡片放在浅灰底上要一圈细线，深色时不画。 */
-    val CardBorder get() = pick(0x00000000, 0xFFE3E7ED)
-    val Text get() = pick(0xFFF0F3F7, 0xFF0F172A)
+    val CardBorder get() = if (dark) Color.Transparent else scheme.outlineVariant
+    val Text get() = scheme.onSurface
 
     /** 比正文淡一档、仍要读的文字（卡片里的一句话说明）。 */
-    val Text2 get() = pick(0xFFC9D1DC, 0xFF334155)
+    val Text2 get() = lerp(scheme.onSurface, scheme.onSurfaceVariant, 0.45f)
 
     /** 次要文字：说明、页脚。 */
-    val Muted get() = pick(0xFFA0A9B8, 0xFF556070)
+    val Muted get() = scheme.onSurfaceVariant
 
     /** 小标题、图标。 */
-    val Accent get() = pick(0xFF7FB0FF, 0xFF1D4ED8)
+    val Accent get() = scheme.primary
 
     /** 图标底下的浅色方块。 */
-    val Tint get() = if (dark) Color(0x292563EB) else Color(0x1A2563EB)
+    val Tint get() = scheme.primary.copy(alpha = if (dark) 0.16f else 0.10f)
 
     /** 要用户注意的：缺东西、出错、需要重开才生效。 */
-    val Warn get() = pick(0xFFF4B740, 0xFF9A6200)
-    val WarnBackground get() = if (dark) Color(0x1AF4B740) else Color(0xFFFFF6E0)
-    val WarnBorder get() = if (dark) Color(0x59F4B740) else Color(0xFFF2C76B)
+    val Warn get() = extended.warning
+    val WarnBackground get() = extended.warningContainer
+    val WarnBorder get() = extended.warning.copy(alpha = if (dark) 0.45f else 0.55f)
 
     /** 好的状态（开着、已连上）的小圆点。 */
-    val Positive get() = pick(0xFF3DD68C, 0xFF16A34A)
+    val Positive get() = extended.success
 
     /** 主按钮、开关打开、选项选中。上面的字用 [OnAccent]。 */
-    val On get() = Color(0xFF2563EB)
-    val OnAccent get() = Color.White
-    val SwitchOff get() = pick(0xFF3A4352, 0xFFCBD2DC)
+    val On get() = scheme.primary
+    val OnAccent get() = scheme.onPrimary
+    val OnError get() = scheme.onError
+    val SwitchOff get() = scheme.surfaceVariant
 
     /** 次要按钮（「设置」「返回」「停止」、行内小按钮）的底色和字色。 */
-    val Button get() = pick(0xFF262E3B, 0xFFE8ECF1)
-    val ButtonText get() = pick(0xFFF0F3F7, 0xFF0F172A)
+    val Button get() = lerp(scheme.surfaceVariant, scheme.surface, 0.45f)
+    val ButtonText get() = scheme.onSurface
 
     /** 分段选择、声道一排的底槽。 */
-    val SegmentBackground get() = pick(0xFF0D1117, 0xFFEEF1F5)
-    val Divider get() = pick(0xFF232A35, 0xFFE8ECF1)
+    val SegmentBackground get() = scheme.surfaceVariant
+    val Divider get() = scheme.outlineVariant
 
     /** 连接码方框。 */
-    val PinBox get() = pick(0xFF262E3B, 0xFFE8ECF1)
-    val PinText get() = pick(0xFFF0F3F7, 0xFF0F172A)
+    val PinBox get() = scheme.surfaceVariant
+    val PinText get() = scheme.onSurface
 
     /** 弹出框的底色。 */
-    val Raised get() = pick(0xFF1E2530, 0xFFFFFFFF)
+    val Raised get() = scheme.surfaceContainerHigh
 
     /** 设置页左边目录里选中的那一项。 */
-    val NavSelected get() = pick(0xFF1E2530, 0xFFDCE7FD)
-    val NavSelectedText get() = pick(0xFFFFFFFF, 0xFF1E3A8A)
-
-    /** 太阳、月亮选中时的颜色。 */
-    val Sun get() = Color(0xFFD97706)
-    val Moon get() = Color(0xFFFFD27A)
+    val NavSelected get() = scheme.primaryContainer
+    val NavSelectedText get() = scheme.onPrimaryContainer
 }
 
 /** 公共尺寸。 */
@@ -137,77 +154,33 @@ internal object UiType {
 }
 
 /**
- * 全应用的主题：按 [Palette.dark] 用深色或浅色。还在用的 Material 组件（输入框、弹框）从这里取色：
- * 主色是开关蓝，「错误」用提醒用的琥珀色，和自己画的控件一致。
+ * 全应用的主题：与主应用共用“设置 → 外观”的深浅模式（跟随系统 / 浅色 / 深色）和主题色（橙 / 蓝 / 绿 / 红 / 紫）。
+ * 配色、扩展色与 Material 组件统一走 core 的 [UniversalInstallerTheme]，不再维护 OpenHC 自己的一套颜色。
  */
 @Composable
 internal fun OpenHcTheme(content: @Composable () -> Unit) {
-    val colors = if (Palette.dark) {
-        darkColorScheme(
-            primary = Palette.On,
-            onPrimary = Palette.OnAccent,
-            primaryContainer = Palette.On,
-            onPrimaryContainer = Palette.OnAccent,
-            secondary = Palette.Accent,
-            onSecondary = Palette.Background,
-            tertiary = Palette.Accent,
-            background = Palette.Background,
-            onBackground = Palette.Text,
-            surface = Palette.Background,
-            onSurface = Palette.Text,
-            surfaceVariant = Palette.Raised,
-            onSurfaceVariant = Palette.Muted,
-            surfaceContainerLowest = Palette.Background,
-            surfaceContainerLow = Palette.Raised,
-            surfaceContainer = Palette.Raised,
-            surfaceContainerHigh = Palette.Raised,
-            surfaceContainerHighest = Palette.Raised,
-            outline = Palette.Muted,
-            outlineVariant = Palette.SwitchOff,
-            error = Palette.Warn,
-            onError = Palette.Background,
-            errorContainer = Palette.Warn,
-            onErrorContainer = Palette.Background,
-        )
-    } else {
-        lightColorScheme(
-            primary = Palette.On,
-            onPrimary = Palette.OnAccent,
-            primaryContainer = Palette.On,
-            onPrimaryContainer = Palette.OnAccent,
-            secondary = Palette.Accent,
-            onSecondary = Palette.Card,
-            tertiary = Palette.Accent,
-            background = Palette.Background,
-            onBackground = Palette.Text,
-            surface = Palette.Card,
-            onSurface = Palette.Text,
-            surfaceVariant = Palette.Button,
-            onSurfaceVariant = Palette.Muted,
-            surfaceContainerLowest = Palette.Card,
-            surfaceContainerLow = Palette.Card,
-            surfaceContainer = Palette.Card,
-            surfaceContainerHigh = Palette.Card,
-            surfaceContainerHighest = Palette.Button,
-            outline = Palette.Muted,
-            outlineVariant = Palette.SwitchOff,
-            error = Palette.Warn,
-            onError = Palette.Card,
-            errorContainer = Palette.WarnBackground,
-            onErrorContainer = Palette.Warn,
-        )
+    val context = LocalContext.current
+    val themeModeName by context.dataStore.data
+        .map { it[stringPreferencesKey("theme_mode")] ?: ThemeMode.System.name }
+        .collectAsState(initial = ThemeMode.System.name)
+    val themePresetName by context.dataStore.data
+        .map { it[stringPreferencesKey("theme_preset")] ?: AppThemePreset.Orange.name }
+        .collectAsState(initial = AppThemePreset.Orange.name)
+
+    val themeMode = remember(themeModeName) {
+        ThemeMode.entries.find { it.name == themeModeName } ?: ThemeMode.System
     }
-    // 中文不加字距；其余沿用默认字号。
-    val d = Typography()
-    val typography = Typography(
-        bodyLarge = d.bodyLarge.copy(letterSpacing = 0.sp),
-        bodyMedium = d.bodyMedium.copy(letterSpacing = 0.sp),
-        bodySmall = d.bodySmall.copy(letterSpacing = 0.sp),
-        labelLarge = d.labelLarge.copy(letterSpacing = 0.sp),
-        labelMedium = d.labelMedium.copy(letterSpacing = 0.sp),
-        labelSmall = d.labelSmall.copy(letterSpacing = 0.sp),
-        titleMedium = d.titleMedium.copy(letterSpacing = 0.sp),
-        titleSmall = d.titleSmall.copy(letterSpacing = 0.sp),
-    )
-    MaterialTheme(colorScheme = colors, typography = typography, content = content)
+    val themePreset = remember(themePresetName) {
+        AppThemePreset.entries.find { it.name == themePresetName } ?: AppThemePreset.Orange
+    }
+    val dark = when (themeMode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+    val scheme = remember(dark, themePreset) { getPresetColorScheme(dark, themePreset) }
+    val extended = if (dark) DarkExtendedColors else LightExtendedColors
+    Palette.apply(scheme, dark, extended)
+
+    UniversalInstallerTheme(darkTheme = dark, themePreset = themePreset, content = content)
 }
