@@ -135,6 +135,10 @@ object CarSignals {
         return Signal(null, 0L, PROP_ENV_OUTSIDE_TEMPERATURE)
     }
 
+    /** 只要温度数值的便捷入口（读不到返回 null）。 */
+    fun readOutsideTemperature(context: Context): Float? =
+        readOutsideTemperatureSignal(context).value
+
     /**
      * 发动机转速（rpm）。
      * 优先读取 Visteon 私有属性 0x2141a002（car_service shell：get-property-value → int32Values[12]）；
