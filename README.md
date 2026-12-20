@@ -146,11 +146,11 @@ python server.py --config config.json
 app/                 手机 / 平板应用
 tv/                  车机 + TV 应用（自适应布局、高级页、保活服务）
   src/main/java/app/pwhs/tv/advanced/    高级页：API 客户端、本地执行器、保活服务
+openhc/              OpenHC 模块
 core/                安装 / 管理引擎
 updater/             应用内更新
 wearos/              手表端
 webapi/              云端参数中心（Python）
-docs/                设计与路线文档
 fastlane*/           发布元数据
 ```
 
