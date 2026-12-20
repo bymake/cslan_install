@@ -40,6 +40,8 @@ class BluetoothConnectionReceiver : BroadcastReceiver() {
             null
         } ?: return
         val app = context.applicationContext as? OpenHcApp ?: return
+        // 非车机模式下宿主不会初始化 OpenHC 运行时，此时直接忽略系统蓝牙广播。
+        if (!app.isRuntimeInitialized()) return
         app.wireless.onPhoneBluetooth(connected, address)
     }
 

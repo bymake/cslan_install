@@ -1,6 +1,8 @@
 package app.pwhs.tv.advanced
 
 import android.content.Context
+import app.pwhs.tv.mode.AppMode
+import app.pwhs.tv.mode.AppModeStore
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -72,8 +74,10 @@ object AdvancedPrefs {
      * 只有进程活着才收得到。所以「接管媒体键」本身也必须把服务顶起来，
      * 否则车机重启后没人注册接收器，方向盘按键就彻底失效。
      */
-    fun keepAliveNeeded(ctx: Context): Boolean =
-        backgroundEnabled(ctx) || mediaTakeover(ctx) || engineHeatEnabled(ctx) || hiCarEnabled(ctx)
+    fun keepAliveNeeded(ctx: Context): Boolean {
+        if (AppModeStore.saved(ctx) != AppMode.CAR) return false
+        return backgroundEnabled(ctx) || mediaTakeover(ctx) || engineHeatEnabled(ctx) || hiCarEnabled(ctx)
+    }
 
     // ---- HiCar（内置 OpenHC）：高级页 SYS 后台保活下的滑动开关 ----
     fun hiCarEnabled(ctx: Context): Boolean = sp(ctx).getBoolean("hi_car_enabled", false)

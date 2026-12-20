@@ -1,5 +1,6 @@
 package app.pwhs.tv
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -21,11 +22,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,15 +50,25 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import app.pwhs.tv.mode.AppModeController
+import app.pwhs.tv.mode.AppModeStore
+import app.pwhs.tv.presentation.mode.AppModeSelectionScreen
 import app.pwhs.tv.ui.components.TouchBox
+import app.pwhs.tv.mode.AppMode
 import app.pwhs.tv.presentation.advanced.CompactAdvancedScreen
 import app.pwhs.tv.presentation.manage.ManageScreen
 import app.pwhs.tv.presentation.receive.ReceiveScreen
 import app.pwhs.tv.presentation.settings.SettingsScreen
 
 /**
- * True when the window is narrow (portrait phone / small tablet). TV screens are >= 960dp wide,
- * so 720dp cleanly separates the 10-foot layout from the compact one.
+ * 当前运行模式（TV / PHONE / CAR），由首次启动用户选择并持久化。
+ * 布局与高级功能只随该模式变化，不再随窗口宽度或旋转自动切换。
+ */
+val LocalAppMode = compositionLocalOf { AppMode.TV }
+
+/**
+ * 是否使用竖屏紧凑布局（PHONE / CAR 为 true，TV 为 false）。
+ * 保留原有名称供各页面复用紧凑样式判断。
  */
 val LocalTvCompactLayout = compositionLocalOf { false }
 
@@ -71,7 +86,32 @@ private object TvRoute {
  * stays usable at any resolution.
  */
 @Composable
-fun TvApp(modifier: Modifier = Modifier) {
+fun TvApp(
+    mode: AppMode = AppMode.TV,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var showModeSwitch by remember { mutableStateOf(false) }
+
+    // 设置页切换模式：全屏显示选择页，避免被紧凑底栏和缩放后的内容区挤压。
+    if (showModeSwitch) {
+        val current = remember { AppModeStore.saved(context) ?: mode }
+        AppModeSelectionScreen(
+            initialMode = current,
+            allowBack = true,
+            onBack = { showModeSwitch = false },
+            onConfirm = { chosen ->
+                if (chosen == current) {
+                    showModeSwitch = false
+                } else {
+                    AppModeController.selectMode(context, chosen)
+                    (context as? Activity)?.recreate()
+                }
+            },
+        )
+        return
+    }
+
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: TvRoute.RECEIVE
@@ -79,27 +119,42 @@ fun TvApp(modifier: Modifier = Modifier) {
     BoxWithConstraints(
         modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
     ) {
-        val compact = maxWidth <= 800.dp
-        // Auto-scale the phone compact layout: designed at 360dp wide, enlarged uniformly on
-        // wider portrait screens (capped at 2x) so fonts/buttons/cards grow with the display.
+        // 只由用户选择的运行模式决定布局，不再按窗口宽度自动切换。
+        val compact = mode.isCompact
+        // Auto-scale the compact layout: designed at 360x640dp, enlarged uniformly on
+        // wider/taller screens (capped at 2x) so fonts/buttons/cards scale with the display.
+        // 以宽高共同约束，避免横屏时只按宽度放大导致内容区被撑成超大字号。
         val baseDensity = LocalDensity.current
-        val compactScale = if (compact) (maxWidth.value / 360f).coerceIn(1f, 2f) else 1f
-        val effectiveDensity = if (compact) {
-            Density(baseDensity.density * compactScale, baseDensity.fontScale)
-        } else {
-            baseDensity
+        val compactScale = if (compact) {
+            minOf(maxWidth.value / 360f, maxHeight.value / 640f).coerceIn(1f, 2f)
+        } else 1f
+        // 电视版按 960dp 宽设计：在手机横屏等较窄窗口下按比例缩小密度，保持三栏布局完整。
+        val tvScale = if (!compact && maxWidth.value < 960f) {
+            (maxWidth.value / 960f).coerceIn(0.6f, 1f)
+        } else 1f
+        val effectiveDensity = when {
+            compact -> Density(baseDensity.density * compactScale, baseDensity.fontScale)
+            tvScale < 1f -> Density(baseDensity.density * tvScale, baseDensity.fontScale)
+            else -> baseDensity
         }
         CompositionLocalProvider(
+            LocalAppMode provides mode,
             LocalTvCompactLayout provides compact,
             LocalDensity provides effectiveDensity,
         ) {
             if (compact) {
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        CompactNavHost(navController, Modifier.fillMaxSize())
+                        CompactNavHost(
+                            navController = navController,
+                            showAdvanced = mode.hasAdvanced,
+                            onRequestModeSwitch = { showModeSwitch = true },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                     MobileBottomNav(
                         currentRoute = currentRoute,
+                        showAdvanced = mode.hasAdvanced,
                         onSelect = { navController.switchTab(it) },
                     )
                 }
@@ -154,7 +209,11 @@ fun TvApp(modifier: Modifier = Modifier) {
 
                     // Content Area
                     Box(Modifier.weight(1f).fillMaxHeight()) {
-                        TvNavHost(navController, Modifier.fillMaxSize())
+                        TvNavHost(
+                            navController,
+                            Modifier.fillMaxSize(),
+                            onRequestModeSwitch = { showModeSwitch = true },
+                        )
                     }
                 }
             }
@@ -163,7 +222,11 @@ fun TvApp(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TvNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
+private fun TvNavHost(
+    navController: NavHostController,
+    modifier: Modifier = Modifier,
+    onRequestModeSwitch: () -> Unit,
+) {
     NavHost(
         navController = navController,
         startDestination = TvRoute.RECEIVE,
@@ -171,13 +234,23 @@ private fun TvNavHost(navController: NavHostController, modifier: Modifier = Mod
     ) {
         composable(TvRoute.RECEIVE) { ReceiveScreen(modifier = Modifier.fillMaxSize()) }
         composable(TvRoute.MANAGE) { ManageScreen(modifier = Modifier.fillMaxSize()) }
-        composable(TvRoute.SETTINGS) { SettingsScreen(modifier = Modifier.fillMaxSize()) }
+        composable(TvRoute.SETTINGS) {
+            SettingsScreen(
+                modifier = Modifier.fillMaxSize(),
+                onRequestModeSwitch = onRequestModeSwitch,
+            )
+        }
     }
 }
 
-/** Portrait-only nav graph: TV tabs plus the extra "高级" tab; the TV graph stays untouched. */
+/** 紧凑竖屏导航图：手机版为基础页，车机版额外包含"高级"页。 */
 @Composable
-private fun CompactNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
+private fun CompactNavHost(
+    navController: NavHostController,
+    showAdvanced: Boolean,
+    onRequestModeSwitch: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     NavHost(
         navController = navController,
         startDestination = TvRoute.RECEIVE,
@@ -185,8 +258,15 @@ private fun CompactNavHost(navController: NavHostController, modifier: Modifier 
     ) {
         composable(TvRoute.RECEIVE) { ReceiveScreen(modifier = Modifier.fillMaxSize()) }
         composable(TvRoute.MANAGE) { ManageScreen(modifier = Modifier.fillMaxSize()) }
-        composable(TvRoute.SETTINGS) { SettingsScreen(modifier = Modifier.fillMaxSize()) }
-        composable(TvRoute.ADVANCED) { CompactAdvancedScreen(modifier = Modifier.fillMaxSize()) }
+        composable(TvRoute.SETTINGS) {
+            SettingsScreen(
+                modifier = Modifier.fillMaxSize(),
+                onRequestModeSwitch = onRequestModeSwitch,
+            )
+        }
+        if (showAdvanced) {
+            composable(TvRoute.ADVANCED) { CompactAdvancedScreen(modifier = Modifier.fillMaxSize()) }
+        }
     }
 }
 
@@ -244,6 +324,7 @@ private fun NavigationItem(
 @Composable
 private fun MobileBottomNav(
     currentRoute: String,
+    showAdvanced: Boolean,
     onSelect: (String) -> Unit,
 ) {
     Row(
@@ -268,13 +349,15 @@ private fun MobileBottomNav(
             label = stringResource(R.string.tv_nav_manage),
             modifier = Modifier.weight(1f),
         )
-        MobileNavItem(
-            selected = currentRoute == TvRoute.ADVANCED,
-            onClick = { onSelect(TvRoute.ADVANCED) },
-            iconRes = R.drawable.ic_advanced,
-            label = "高级",
-            modifier = Modifier.weight(1f),
-        )
+        if (showAdvanced) {
+            MobileNavItem(
+                selected = currentRoute == TvRoute.ADVANCED,
+                onClick = { onSelect(TvRoute.ADVANCED) },
+                iconRes = R.drawable.ic_advanced,
+                label = "高级",
+                modifier = Modifier.weight(1f),
+            )
+        }
         MobileNavItem(
             selected = currentRoute == TvRoute.SETTINGS,
             onClick = { onSelect(TvRoute.SETTINGS) },

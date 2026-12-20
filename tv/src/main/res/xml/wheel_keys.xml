@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 1:1 照 base.apk（车机匣）res/xml/input_watch.xml 复刻：
+<!-- 1:1 照 base.apk（车控协议）res/xml/input_watch.xml 复刻：
      accessibilityEventTypes=0x00400823 → typeViewClicked|typeViewLongClicked|typeWindowStateChanged|typeWindowContentChanged
      （运行时再按 base 的 onServiceConnected 追加 typeWindowsChanged）
      accessibilityFeedbackType=0x10 → feedbackGeneric

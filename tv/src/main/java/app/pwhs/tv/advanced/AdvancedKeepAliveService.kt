@@ -19,6 +19,8 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import app.pwhs.tv.MainActivity
 import app.pwhs.tv.R
+import app.pwhs.tv.mode.AppMode
+import app.pwhs.tv.mode.AppModeStore
 
 /**
  * 第 2 层：前台服务常驻（高级页“后台保活”的载体）。
@@ -56,6 +58,10 @@ class AdvancedKeepAliveService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if (AppModeStore.saved(this) != AppMode.CAR) {
+            stopSelf()
+            return
+        }
         runCatching { WheelKeyAccessibilityService.ensureEnabled(this) }
         createChannel()
         startForegroundCompat(buildNotification("后台保活运行中"))
@@ -68,7 +74,7 @@ class AdvancedKeepAliveService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!AdvancedPrefs.keepAliveNeeded(this)) {
+        if (AppModeStore.saved(this) != AppMode.CAR || !AdvancedPrefs.keepAliveNeeded(this)) {
             ensureWheelMediaKeys() // 走"接管已关闭"分支：注销按键接收器
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -252,6 +258,7 @@ class AdvancedKeepAliveService : Service() {
         const val ENGINE_HEAT_INTERVAL_MS = 1_000L
 
         fun start(ctx: Context) {
+            if (AppModeStore.saved(ctx) != AppMode.CAR) return
             val intent = Intent(ctx, AdvancedKeepAliveService::class.java)
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

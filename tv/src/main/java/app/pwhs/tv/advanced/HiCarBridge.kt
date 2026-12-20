@@ -173,21 +173,23 @@ object HiCarBridge {
     fun disable(context: Context) {
         AdvancedPrefs.setHiCarEnabled(context, false)
         AdvancedPrefs.saveSyncStatus(context, "HiCar 已关闭")
+        stopRuntime(context)
+        runCatching {
+            if (!AdvancedPrefs.keepAliveNeeded(context)) AdvancedKeepAliveService.stop(context)
+        }
+    }
+
+    /** 停止 OpenHC 连接与后台服务（不修改用户开关；切换出车机模式或关闭 HiCar 共用）。 */
+    fun stopRuntime(context: Context) {
         val app = context.applicationContext
         runCatching {
-            (app as? OpenHcApp)?.let {
-                it.connection.stop()
-                it.wireless.stop()
-            }
+            (app as? OpenHcApp)?.stopRuntime()
         }.onFailure { Log.w(TAG, "停止 HiCar 控制器失败：${it.javaClass.simpleName}: ${it.message}") }
         runCatching {
             app.stopService(Intent(app, ConnectionService::class.java))
             app.stopService(Intent(app, WirelessService::class.java))
         }.onFailure { Log.w(TAG, "停止 HiCar 服务失败：${it.javaClass.simpleName}: ${it.message}") }
-        runCatching {
-            if (!AdvancedPrefs.keepAliveNeeded(app)) AdvancedKeepAliveService.stop(app)
-        }
-        restoreUsbDeviceMode()
+        runCatching { restoreUsbDeviceMode() }
     }
 
     /**

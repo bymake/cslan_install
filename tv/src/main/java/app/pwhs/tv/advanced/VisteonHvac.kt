@@ -12,7 +12,7 @@ import android.util.Log
 /**
  * Visteon 车辆服务 · 空调 / 座椅加热通道（IHvacBinder）。
  *
- * 反编译依据（VehicleService.apk → IHvacBinder$Stub$Proxy + 车机匣 base.apk VehicleCabin）：
+ * 反编译依据（VehicleService.apk → IHvacBinder$Stub$Proxy + 车控协议 VehicleCabin）：
  *  1. bindService → `com.visteon.vehicle.service/.VehicleService`（exported，无权限）
  *  2. 对 IBinderPool 调 transact(1)：writeInterfaceToken("com.visteon.vehicle.sdk.IBinderPool") + writeInt(1)
  *     → 得到 IHvacBinder（BinderCode：HVAC=1；12 是 IVehicleInfoBinder）

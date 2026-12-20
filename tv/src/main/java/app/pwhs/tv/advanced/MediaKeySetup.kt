@@ -5,7 +5,7 @@ import android.provider.Settings
 import android.util.Log
 
 /**
- * 1:1 照车机匣 base.apk 的 `com.example.cartools.automation.MediaKeySetup.ensure(Context)`：
+ * 按车控协议实现： `automation.MediaKeySetup.ensure(Context)`：
  *   Settings.Secure.user_setup_complete  != 1 → 置 1（日志 set user_setup_complete=1）
  *   Settings.Global.device_provisioned   != 1 → 置 1（日志 set device_provisioned=1）
  * 两段各自独立 runCatching（普通应用写不了就静默失败，不影响后续派发）

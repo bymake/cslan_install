@@ -348,7 +348,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                     }
                     Spacer(Modifier.height(4.dp))
                     // 车机只把自己的应用接在方向盘按键上，第三方播放器收不到按键，
-                    // 必须靠无障碍在系统层拦键（照车机匣 base.apk 的做法）。
+                    // 必须靠无障碍在系统层拦键（按车控协议实现的做法）。
                     // 原「详情页 / 设置页 / 重新检测」三个按钮实测本车机无效（无系统无障碍设置页：
                     // 详情页无 Activity 解析，设置页落到 frameworkpackagestubs 空壳），已删除。
                     Text(

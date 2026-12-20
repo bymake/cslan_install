@@ -2,12 +2,14 @@ package app.pwhs.tv.advanced
 
 import android.service.notification.NotificationListenerService
 import android.util.Log
+import app.pwhs.tv.mode.AppMode
+import app.pwhs.tv.mode.AppModeStore
 
 /**
  * 通知使用权监听（只为了拿到 MediaSessionManager.getActiveSessions 的授权）。
  *
  * 背景：车机上方向盘媒体键只发 `com.ts.cockpit.carplay.action.media` 广播（见 WheelMediaReceiver），
- * 车机匣 base.apk 的做法是：
+ * 车控协议 的做法是：
  *   - 网易云在播 → 点名发 SWC 广播给它的 MediaButtonEventReceiver
  *   - 抖音 / 汽水音乐在前台 → 无障碍竖滑
  *   - Auxio → 媒体键 / 会话 / MEDIA_BUTTON 广播
@@ -26,6 +28,11 @@ class CarToolsNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        if (AppModeStore.saved(this) != AppMode.CAR) {
+            connected = false
+            runCatching { stopSelf() }
+            return
+        }
         connected = true
         Log.i(TAG, "通知使用权监听已连接（可读取活动媒体会话）")
     }

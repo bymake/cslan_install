@@ -15,8 +15,8 @@ import android.util.Log
 import android.view.KeyEvent
 
 /**
- * 方向盘媒体键派发器 —— 1:1 照车机匣 base.apk 的
- * `com.example.cartools.automation.WheelMediaKeys.dispatch(Context, Int)` 复刻。
+ * 方向盘媒体键派发器 —— 按车控协议实现：
+ * `automation.WheelMediaKeys.dispatch(Context, Int)` 复刻。
  *
  * 入口（车机广播）：com.ts.cockpit.carplay.action.media + extra carplay_media_type
  *   3 = 下一首 → KEYCODE_MEDIA_NEXT(87)

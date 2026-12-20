@@ -1,6 +1,5 @@
 package app.pwhs.tv
 
-import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -9,53 +8,107 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import app.pwhs.tv.advanced.AdvancedKeepAliveService
+import app.pwhs.tv.advanced.AdvancedPrefs
+import app.pwhs.tv.advanced.CabinLogWatcher
+import app.pwhs.tv.advanced.HiCarBridge
 import app.pwhs.tv.advanced.MediaKeyDispatcher
 import app.pwhs.tv.advanced.VisteonProbe
 import app.pwhs.tv.advanced.VisteonTempHunt
+import app.pwhs.tv.advanced.WheelKeyAccessibilityService
 import app.pwhs.tv.advanced.WheelMediaReceiver
+import app.pwhs.tv.mode.AppMode
+import app.pwhs.tv.mode.AppModeController
+import app.pwhs.tv.mode.AppModeStore
 
 /**
- * 进程级入口：在进程存活期间“动态注册”方向盘媒体键接收器。
+ * 进程级入口，同时承载车机高级功能的运行时。
  *
- * 为什么必须动态注册：车机按方向盘上/下一曲时发的是隐式广播
- *   act=com.ts.cockpit.carplay.action.media  extra carplay_media_type=3/4
- * 而系统的广播调度会把“后台缓存态 App 的清单(manifest)接收器”直接判为 Skipped
- * （现场 `dumpsys activity broadcasts` 实证：Deliver 只给了 com.ts.cockpit.carplay，
- *  我们自己那条 manifest receiver 显示 Skipped）。运行时注册的接收器不受此限制，
- * 所以这里在 Application 里常驻注册一份，清单里那份保留作兜底。
+ * 只有用户选择了 [AppMode.CAR] 时才初始化 OpenHC / 注册方向盘媒体键接收器 / 拉起保活服务；
+ * 电视版和手机版不启动任何高级后台逻辑。运行模式在 Application 启动时按持久化配置生效。
  */
 class CarToolsApp : io.github.gcbond.openhc.OpenHcApp() {
 
     private var wheelReceiver: BroadcastReceiver? = null
     private var probeReceiver: BroadcastReceiver? = null
+    private var usbDiagReceiver: BroadcastReceiver? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var carRuntimeActive = false
+
+    private val probeRunnable = Runnable {
+        if (AppModeStore.saved(this) != AppMode.CAR) return@Runnable
+        runCatching { VisteonProbe.probe(this) }
+            .onFailure { Log.w(TAG, "Visteon 探针启动失败：${it.javaClass.simpleName}: ${it.message}") }
+    }
+
+    override fun shouldInitializeRuntime(): Boolean =
+        AppModeStore.saved(this) == AppMode.CAR
 
     override fun onCreate() {
         super.onCreate()
+        AppModeController.applySavedMode(this)
+    }
+
+    /** 由 [AppModeController] 在模式切换时调用。 */
+    fun syncForMode(mode: AppMode?) {
+        if (mode == AppMode.CAR) {
+            startCarRuntime()
+        } else {
+            stopCarRuntime()
+        }
+    }
+
+    private fun startCarRuntime() {
+        if (carRuntimeActive) return
+        carRuntimeActive = true
+
+        // 若进程启动时还不是车机模式，这里补做 OpenHC 运行时初始化（幂等）。
+        ensureRuntimeInitialized()
+
         // 进程启动时尝试补回无障碍按键通道（已授权 WRITE_SECURE_SETTINGS 时车机重启后自动恢复）
         runCatching {
-            app.pwhs.tv.advanced.WheelKeyAccessibilityService.ensureEnabled(this)
+            WheelKeyAccessibilityService.ensureEnabled(this)
         }.onFailure { Log.w(TAG, "无障碍按键通道自动恢复失败：${it.javaClass.simpleName}: ${it.message}") }
         // 照 base.apk CabinInput：常驻读车机日志 onButtonClick: 188/189（物理 189 键的另一条采集通道）
-        runCatching { app.pwhs.tv.advanced.CabinLogWatcher.start(this) }
+        runCatching { CabinLogWatcher.start(this) }
             .onFailure { Log.w(TAG, "车机日志按键监听启动失败：${it.javaClass.simpleName}: ${it.message}") }
         registerWheelMediaReceiver()
         registerProbeReceiver()
         registerUsbDiagReceiver()
-        app.pwhs.tv.advanced.HiCarBridge.logUsbDevices(this, "启动")
-        runCatching { app.pwhs.tv.advanced.HiCarBridge.ensureOpenHcDefaults(this) }
+        HiCarBridge.logUsbDevices(this, "启动")
+        runCatching { HiCarBridge.ensureOpenHcDefaults(this) }
             .onFailure { Log.w(TAG, "HiCar 默认配置初始化失败：${it.javaClass.simpleName}: ${it.message}") }
         // 进程一旦起来就把保活服务顶上：这样车机重启后只要有任何一次进程唤醒，
         // 方向盘媒体键接收器就能重新注册上（不再依赖用户手动打开 APP）。
         runCatching {
-            if (app.pwhs.tv.advanced.AdvancedPrefs.keepAliveNeeded(this)) {
-                app.pwhs.tv.advanced.AdvancedKeepAliveService.start(this)
+            if (AdvancedPrefs.keepAliveNeeded(this)) {
+                AdvancedKeepAliveService.start(this)
             }
         }
         // 进程起来 12s 后自动跑一次 Visteon 只读探针（每个进程一次，只落日志）
-        Handler(Looper.getMainLooper()).postDelayed({
-            runCatching { VisteonProbe.probe(this) }
-                .onFailure { Log.w(TAG, "Visteon 探针启动失败：${it.javaClass.simpleName}: ${it.message}") }
-        }, 12_000)
+        mainHandler.removeCallbacks(probeRunnable)
+        mainHandler.postDelayed(probeRunnable, 12_000)
+    }
+
+    private fun stopCarRuntime() {
+        val wasActive = carRuntimeActive
+        carRuntimeActive = false
+        mainHandler.removeCallbacks(probeRunnable)
+
+        listOfNotNull(wheelReceiver, probeReceiver, usbDiagReceiver).forEach { receiver ->
+            runCatching { unregisterReceiver(receiver) }
+        }
+        wheelReceiver = null
+        probeReceiver = null
+        usbDiagReceiver = null
+
+        if (wasActive) {
+            runCatching { CabinLogWatcher.stop() }
+            runCatching { AdvancedKeepAliveService.stop(this) }
+            runCatching { HiCarBridge.stopRuntime(this) }
+            runCatching { stopService(Intent(this, io.github.gcbond.openhc.connection.ConnectionService::class.java)) }
+            runCatching { stopService(Intent(this, io.github.gcbond.openhc.wireless.WirelessService::class.java)) }
+        }
     }
 
     /**
@@ -67,6 +120,7 @@ class CarToolsApp : io.github.gcbond.openhc.OpenHcApp() {
         if (probeReceiver != null) return
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
+                if (AppModeStore.saved(this@CarToolsApp) != AppMode.CAR) return
                 Log.i(TAG, "收到探针触发广播：${intent?.action}")
                 if (intent?.action == TEMPHUNT_ACTION) {
                     VisteonTempHunt.start(this@CarToolsApp)
@@ -93,8 +147,10 @@ class CarToolsApp : io.github.gcbond.openhc.OpenHcApp() {
     }
 
     private fun registerUsbDiagReceiver() {
+        if (usbDiagReceiver != null) return
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
+                if (AppModeStore.saved(this@CarToolsApp) != AppMode.CAR) return
                 val action = intent?.action ?: return
                 @Suppress("DEPRECATION")
                 val device = intent.getParcelableExtra<android.hardware.usb.UsbDevice>(
@@ -108,7 +164,7 @@ class CarToolsApp : io.github.gcbond.openhc.OpenHcApp() {
                     "无设备附加信息"
                 }
                 Log.i(TAG, "收到 $action：$what")
-                app.pwhs.tv.advanced.HiCarBridge.logUsbDevices(this@CarToolsApp, action)
+                HiCarBridge.logUsbDevices(this@CarToolsApp, action)
             }
         }
         val filter = IntentFilter().apply {
@@ -121,6 +177,7 @@ class CarToolsApp : io.github.gcbond.openhc.OpenHcApp() {
             } else {
                 registerReceiver(receiver, filter)
             }
+            usbDiagReceiver = receiver
         }.onFailure { Log.w(TAG, "注册 USB 诊断接收器失败：${it.javaClass.simpleName}: ${it.message}") }
     }
 

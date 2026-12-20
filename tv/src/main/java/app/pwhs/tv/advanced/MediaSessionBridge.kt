@@ -12,7 +12,7 @@ import android.os.Looper
 import android.util.Log
 
 /**
- * 直连媒体会话（照车机匣 v1.1.7 `automation/BrowserPlayback` 的做法实现）：
+ * 直连媒体会话（参考 `automation/BrowserPlayback` 的做法实现）：
  *   PackageManager 查 android.media.browse.MediaBrowserService
  *   -> MediaBrowser 连上目标播放器 -> getSessionToken()
  *   -> MediaController -> TransportControls.skipToNext() / skipToPrevious()

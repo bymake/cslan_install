@@ -11,7 +11,7 @@ import android.os.Looper
 import android.util.Log
 
 /**
- * 1:1 照车机匣 base.apk 的 `com.example.cartools.automation.BrowserPlayback`（BrowserPlayback.kt）复刻。
+ * 按车控协议实现： `automation.BrowserPlayback`（BrowserPlayback.kt）复刻。
  *
  * 用 MediaBrowser 连目标播放器导出的浏览服务 → 拿到 sessionToken → MediaController：
  *  - `applyState(state)`：state==3(PLAYING) → playing=true；state 属于 2/3/6/8 → controllable=true；
@@ -133,7 +133,7 @@ class BrowserPlayback(
 }
 
 /**
- * 1:1 照车机匣 base.apk 的 `com.example.cartools.automation.NeteasePlayback`：
+ * 按车控协议实现： `automation.NeteasePlayback`：
  * BrowserPlayback("com.netease.cloudmusic.iot", "com.netease.cloudmusic.service.AutomotiveService", "NeteasePlayback")
  */
 object NeteasePlayback {
@@ -148,7 +148,7 @@ object NeteasePlayback {
 }
 
 /**
- * 1:1 照车机匣 base.apk 的 `com.example.cartools.automation.AuxioPlayback`：
+ * 按车控协议实现： `automation.AuxioPlayback`：
  * BrowserPlayback("org.oxycblt.auxio.debug", "org.oxycblt.auxio.AuxioService", "AuxioPlayback")
  * 兜底广播的接收器组件 = org.oxycblt.auxio.playback.service.MediaButtonReceiver
  */

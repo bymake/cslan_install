@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import app.pwhs.tv.mode.AppMode
+import app.pwhs.tv.mode.AppModeStore
 
 /**
  * 车机方向盘媒体键接收器。
@@ -21,6 +23,7 @@ import android.util.Log
 class WheelMediaReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
+        if (AppModeStore.saved(context) != AppMode.CAR) return
         val action = intent?.action ?: return
 
         when (action) {

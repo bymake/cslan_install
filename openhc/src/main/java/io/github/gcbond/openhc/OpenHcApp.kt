@@ -15,6 +15,8 @@ import io.github.gcbond.openhc.wireless.WirelessController
 
 open class OpenHcApp : Application() {
 
+    private var runtimeInitialized = false
+
     /** 有线投屏的总调度，进程内唯一。 */
     val connection: ConnectionController by lazy { ConnectionController(this) }
 
@@ -52,8 +54,21 @@ open class OpenHcApp : Application() {
     /** 开机静默连接：手机连上时把界面带到前台（静默关着时什么都不做）。 */
     private val surfacer by lazy { ProjectionSurfacer(this) }
 
-    override fun onCreate() {
-        super.onCreate()
+    /**
+     * 是否在进程启动时立即初始化 OpenHC。默认初始化；宿主要求按运行模式延迟时可覆盖。
+     * 注意：该方法会在 super.onCreate() 期间被调用，实现不得依赖子类尚未初始化的字段。
+     */
+    protected open fun shouldInitializeRuntime(): Boolean = true
+
+    /** 当前进程是否已经初始化过 OpenHC 运行时。 */
+    fun isRuntimeInitialized(): Boolean = runtimeInitialized
+
+    /**
+     * 确保 OpenHC 运行时初始化完成（幂等）。用于运行模式从手机/电视切到车机时补做初始化。
+     */
+    protected fun ensureRuntimeInitialized() {
+        if (runtimeInitialized) return
+        runtimeInitialized = true
         // 一启动就开始记自己的日志（「设置 → 诊断 → 导出诊断日志」用），越早越能把启动过程记全。
         LogRecorder.start(this)
         registerActivityLifecycleCallbacks(uiVisibility)
@@ -68,6 +83,18 @@ open class OpenHcApp : Application() {
         scanPause.recover("应用启动")
         // 上次自动打开的车机热点没来得及关：现在关掉。
         carHotspotAuto.recover("应用启动")
+    }
+
+    /** 停止 OpenHC 投屏/无线控制器，但保留进程内已初始化的状态（再次进入车机模式可继续使用）。 */
+    fun stopRuntime() {
+        if (!runtimeInitialized) return
+        runCatching { connection.stop() }
+        if (wirelessLazy.isInitialized()) runCatching { wireless.stop() }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        if (shouldInitializeRuntime()) ensureRuntimeInitialized()
     }
 
     private companion object {

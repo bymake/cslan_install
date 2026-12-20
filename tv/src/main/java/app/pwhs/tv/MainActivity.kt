@@ -1,5 +1,6 @@
 package app.pwhs.tv
 
+import android.content.pm.ActivityInfo
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -23,6 +24,10 @@ import app.pwhs.core.data.local.dataStore
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.launch
 import app.pwhs.core.presentation.onboarding.OnboardingScreen
+import app.pwhs.tv.mode.AppMode
+import app.pwhs.tv.mode.AppModeController
+import app.pwhs.tv.mode.AppModeStore
+import app.pwhs.tv.presentation.mode.AppModeSelectionScreen
 import app.pwhs.tv.presentation.splash.SplashScreen
 import app.pwhs.tv.ui.theme.OnboardingThemeBridge
 import app.pwhs.tv.ui.theme.UniversalInstallerTheme
@@ -95,6 +100,8 @@ class MainActivity : ComponentActivity() {
                     .map { it[SharedPrefsKeys.ONBOARDING_COMPLETED] ?: false }
                     .collectAsState(initial = null)
 
+                var appMode by remember { mutableStateOf(AppModeStore.saved(applicationContext)) }
+
                 // Splash stays up until (a) the minimum brand-display time has elapsed AND
                 // (b) preferences have resolved so we know which screen to reveal underneath.
                 var minElapsed by remember { mutableStateOf(!coldStart) }
@@ -125,10 +132,34 @@ class MainActivity : ComponentActivity() {
                         }
 
                         true -> {
-                            LaunchedEffect(Unit) {
-                                app.pwhs.core.receiver.TvReceiver.start(applicationContext)
+                            val mode = appMode
+                            // 电视版固定横屏；手机版/车机版跟随系统旋转。
+                            LaunchedEffect(mode) {
+                                if (mode != null) {
+                                    val desired = if (mode == AppMode.TV) {
+                                        ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                                    } else {
+                                        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                    }
+                                    if (requestedOrientation != desired) requestedOrientation = desired
+                                }
                             }
-                            TvApp()
+                            if (mode == null) {
+                                // 首次启动：让用户显式选择使用模式，不自动按分辨率决定。
+                                val suggested = remember { AppModeStore.suggested(applicationContext) }
+                                AppModeSelectionScreen(
+                                    initialMode = suggested,
+                                    onConfirm = { chosen ->
+                                        AppModeController.selectMode(applicationContext, chosen)
+                                        appMode = chosen
+                                    },
+                                )
+                            } else {
+                                LaunchedEffect(Unit) {
+                                    app.pwhs.core.receiver.TvReceiver.start(applicationContext)
+                                }
+                                TvApp(mode = mode)
+                            }
                         }
 
                         null -> Unit // splash covers the screen while prefs load

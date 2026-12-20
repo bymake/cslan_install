@@ -81,6 +81,7 @@
         <!-- 高级页：API 控制面板的后台保活服务 + 开机自启 + 看门狗（仅竖屏高级页开关控制） -->
         <service
             android:name=".advanced.AdvancedKeepAliveService"
+            android:enabled="false"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -89,6 +90,7 @@
         </service>
         <receiver
             android:name=".advanced.AdvancedBootReceiver"
+            android:enabled="false"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -99,12 +101,14 @@
         </receiver>
         <receiver
             android:name=".advanced.AdvancedWatchdogReceiver"
+            android:enabled="false"
             android:exported="false" />
 
         <!-- 车机方向盘媒体键：车机按下上/下一曲时发 com.ts.cockpit.carplay.action.media，
              由本接收器换算成 87/88 并按现场通道顺序派发给真正在放的播放器。 -->
         <receiver
             android:name=".advanced.WheelMediaReceiver"
+            android:enabled="false"
             android:exported="true">
             <intent-filter>
                 <action android:name="com.ts.cockpit.carplay.action.media" />
@@ -113,12 +117,13 @@
             </intent-filter>
         </receiver>
 
-        <!-- 方向盘媒体键的主通道（照车机匣 base.apk）：无障碍按键过滤。
+        <!-- 方向盘媒体键的主通道（照车控协议）：无障碍按键过滤。
              车机只把它自己的应用接在方向盘按键上，第三方播放器收不到 KeyEvent，
              广播也只在 CarPlay 场景才发；靠无障碍在系统层拦键再自行派发。
              需用户在设置→无障碍手动开启一次（无 root 无法自动授权）。 -->
         <service
             android:name=".advanced.WheelKeyAccessibilityService"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -136,6 +141,7 @@
              靠这个拿到活动媒体会话的 MediaController 直接 skipToNext/skipToPrevious。 -->
         <service
             android:name=".advanced.CarToolsNotificationListener"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">

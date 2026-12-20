@@ -32,8 +32,8 @@ android {
         applicationId = "app.pwhs.universalinstaller"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 2064
-        versionName = "1.15.24"
+        versionCode = 2065
+        versionName = "1.16.0"
 
     }
 
@@ -86,6 +86,11 @@ android {
     packaging {
         jniLibs {
             keepDebugSymbols.add("**/*.so")
+        }
+        resources {
+            // 仅使用 X25519 / Ed25519 轻量级 API；Picnic 后量子参数与 X509 提示文案不会被读取。
+            excludes += "org/bouncycastle/pqc/**"
+            excludes += "org/bouncycastle/x509/CertPathReviewerMessages*.properties"
         }
     }
 }

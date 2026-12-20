@@ -32,6 +32,9 @@ android {
     packaging {
         resources {
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            // 仅使用 X25519 / Ed25519 轻量级 API；Picnic 后量子参数与 X509 提示文案不会被读取。
+            excludes += "org/bouncycastle/pqc/**"
+            excludes += "org/bouncycastle/x509/CertPathReviewerMessages*.properties"
         }
     }
 }

@@ -8,9 +8,11 @@ import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
+import app.pwhs.tv.mode.AppMode
+import app.pwhs.tv.mode.AppModeStore
 
 /**
- * 方向盘媒体键的无障碍按键抓取通道（照车机匣 base.apk 的做法）。
+ * 方向盘媒体键的无障碍按键抓取通道（按车控协议实现的做法）。
  *
  * 为什么需要它：
  *   车机（Visteon / 腾讯车联）把方向盘上的上/下一曲按键只派给它自己那套应用，
@@ -29,6 +31,10 @@ class WheelKeyAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        if (AppModeStore.saved(this) != AppMode.CAR) {
+            instance = null
+            return
+        }
         // 这段一旦抛异常，系统会认为服务绑定失败并把无障碍开关弹回去（现场"开了保存不了"），
         // 所以整段包住，绝不让它冒泡。
         runCatching {
@@ -106,6 +112,7 @@ class WheelKeyAccessibilityService : AccessibilityService() {
     }
 
     private fun handleKey(event: KeyEvent): Boolean {
+        if (AppModeStore.saved(this) != AppMode.CAR) return false
         val code = event.keyCode
         // 现场标定用：先全量记录，再决定要不要拦
         Log.i(TAG, "按键事件 code=$code action=${event.action} repeat=${event.repeatCount} " +

@@ -1,7 +1,7 @@
 <div align="center">
   <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="120" height="120">
   <h1>Install car and tv</h1>
-  <p><strong>通用安装</strong> —— 一套代码，两种形态：车机 / 手机竖屏紧凑版，Android TV 横屏版。</p>
+  <p><strong>通用安装</strong> —— 一套代码，三种运行模式：电视版 / 手机版 / 车机版，统一 UI 组件，各有各的布局与功能。</p>
   <p>安装 <strong>APK / APKS / XAPK / APKM / APK+</strong>（含分卷与 OBB），远程下载安装，批量管理已装应用，Shizuku / Root 静默安装；并内置车控「高级」模块：云端下发权限与参数，本地执行。</p>
 </div>
 
@@ -14,7 +14,7 @@
 1. **通用安装器**：在车机、电视盒子、手机、平板上安装和管理各种格式的安卓包。
 2. **车控高级模块**：登录 + 云端功能权限，实现方向盘媒体键派发、车机快捷按键转发、座舱与座椅加热联动等本地设备操作。
 
-车机侧是**竖屏紧凑版**（手机版形态），TV 侧是 **10 英尺横屏版**，两个形态共用同一套 `:tv` 源码与同一份业务逻辑，只按窗口宽度切换布局。
+车机与手机共用**紧凑竖屏 UI**，电视使用 **10 英尺横屏 UI**；三种模式共用同一套 `:tv` 源码、UI 组件与业务逻辑，由用户显式选择运行模式，不再按分辨率或旋转自动切换。
 
 ---
 
@@ -62,16 +62,19 @@
 
 ---
 
-## 双形态与自适应布局
+## 三种运行模式（单 APK，首次启动显式选择）
 
-`:tv` 模块按窗口宽度切换布局，同一 APK 在车机、电视盒子和模拟器上都能跑：
+同一个 APK 安装后首次启动（完成引导后）让用户选择使用模式，选择结果持久化保存；之后可在「设置 → 使用模式」中切换。布局与功能只随模式变化，**不随窗口宽度或旋转自动切换**；电视版自动横屏，手机版/车机版跟随系统旋转，紧凑界面按宽高自适应缩放，电视版在较窄横屏窗口下按比例缩放以保持布局完整。
 
-| 条件 | 布局 |
-| --- | --- |
-| 窗口宽度 ≥ 720dp | 10 英尺横屏：左侧导航栏 + 大卡片 + 遥控器焦点 |
-| 窗口宽度 < 720dp | 竖屏紧凑：底部导航胶囊、堆叠面板、流式宽度 |
+| 模式 | 布局 | 功能范围 |
+| --- | --- | --- |
+| 电视版（TV） | 10 英尺横屏：左侧导航栏 + 大卡片 + 遥控器焦点 | 安装 / 管理 / 设置 |
+| 手机版（PHONE） | 竖屏紧凑：底部导航胶囊、堆叠面板、触控优先 | 安装 / 管理 / 设置 |
+| 车机版（CAR） | 竖屏紧凑（与手机版共用） | 安装 / 管理 / 设置 + **高级**车控菜单 |
 
-界面规范统一：安装 / 管理 / 高级 / 设置四页共用同一套 Apple 风格按钮与滑动开关（配色跟随设置里的外观主题），页头等高，右侧统一「退出」按钮，点击即关闭本体。
+只有**车机版**才启用高级衍生功能：高级页、方向盘媒体键、保活服务、无障碍/通知监听、内置 HiCar（OpenHC）以及云端版本检查。电视版与手机版会在运行时禁用相关组件且不初始化 OpenHC，不会产生后台常驻。
+
+界面规范统一：三模式共用同一套 Apple 风格按钮与滑动开关（配色跟随设置里的外观主题），页头等高，右侧统一「退出」按钮，点击即关闭本体。
 
 ---
 
@@ -80,9 +83,10 @@
 | 模块 | 类型 | 说明 |
 | --- | --- | --- |
 | `:app` | application | 手机 / 平板应用 |
-| `:tv` | application | 车机与 Android TV 应用（含自适应布局、高级页） |
-| `:core` | library | 与 UI 无关的安装 / 管理引擎，供上面两个应用共用 |
+| `:tv` | application | 单 APK 三模式应用：TV / PHONE / CAR（显式模式选择，含高级页） |
+| `:core` | library | 与 UI 无关的安装 / 管理引擎，供应用复用 |
 | `:updater` | library | 应用内更新 |
+| `:openhc` | library | 内置 HiCar 接收端（仅 CAR 模式初始化） |
 | `:wearos` | application | 手表端 |
 | `:tv-baselineprofile` | library | Baseline Profile 生成，随 `:tv` 打包 |
 | `webapi/` | Python 3 服务 | 云端参数中心（不在 Gradle 构建内） |
@@ -132,10 +136,10 @@ python server.py --config config.json
 
 ## 版本与发布
 
-当前版本 **1.14.1**（versionCode `2029`）。
+当前版本 **1.16.0**（versionCode `2065`）。
 
 - 版本号写在 `tv/build.gradle.kts` 与 `webapi/config.json`，两处需同步
-- 发版打标签：`git tag -a v1.14.1 -m "v1.14.1"`，APK 命名 `auto-v1.14.1-adaptive.apk`
+- 单 APK 交付：`./gradlew :tv:assembleRelease`，产物命名 `olucc-install-car-tv-v1.16.0.apk`
 - 默认分支为 `main`；历史改动记录见 [MODIFICATIONS.md](MODIFICATIONS.md)
 
 ---
@@ -143,10 +147,15 @@ python server.py --config config.json
 ## 目录速查
 
 ```
-app/                 手机 / 平板应用
-tv/                  车机 + TV 应用（自适应布局、高级页、保活服务）
-  src/main/java/app/pwhs/tv/advanced/    高级页：API 客户端、本地执行器、保活服务
-openhc/              OpenHC 模块
+app/                 原上游手机 / 平板应用模块
+tv/                  单 APK 三模式应用
+  src/main/java/app/pwhs/tv/
+    CarToolsApp.kt     进程入口：按运行模式初始化/回收车机运行时
+    TvApp.kt           顶层壳体：按 AppMode 切换横屏/紧凑布局
+    mode/              AppMode(TV/PHONE/CAR)、模式存储、组件门控
+    presentation/mode/ 首次启动与设置页的模式选择界面
+    advanced/          车机高级功能：API 客户端、本地执行器、保活服务
+openhc/              内置 HiCar/OpenHC 模块（CAR 模式延迟初始化）
 core/                安装 / 管理引擎
 updater/             应用内更新
 wearos/              手表端

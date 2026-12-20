@@ -46,7 +46,10 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.pwhs.tv.R
+import app.pwhs.tv.LocalAppMode
 import app.pwhs.tv.LocalTvCompactLayout
+import app.pwhs.tv.mode.AppMode
+import app.pwhs.tv.mode.AppModeStore
 import app.pwhs.tv.ui.components.QrCode
 
 import androidx.compose.material.icons.Icons
@@ -91,7 +94,10 @@ private const val REPO_URL = "极致玩家俱乐部 重构 QQ 133205"
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    modifier: Modifier = Modifier,
+    onRequestModeSwitch: (() -> Unit)? = null,
+) {
     var showLanguageScreen by remember { mutableStateOf(false) }
     var showInstallOptions by remember { mutableStateOf(false) }
 
@@ -104,6 +110,8 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         return
     }
     val context = LocalContext.current
+    val compact = app.pwhs.tv.LocalTvCompactLayout.current
+    val currentMode = remember { AppModeStore.saved(context) ?: AppMode.PHONE }
     val scope = rememberCoroutineScope()
     val version = remember {
         runCatching {
@@ -129,11 +137,15 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         .map { it[stringPreferencesKey("theme_preset")] ?: AppThemePreset.Orange.name }
         .collectAsState(initial = AppThemePreset.Orange.name)
 
-    val compact = app.pwhs.tv.LocalTvCompactLayout.current
+    val appMode = LocalAppMode.current
 
-    // 版本 API 只在竖屏紧凑版检查，TV 版保持原样
-    LaunchedEffect(compact) {
-        if (!compact) return@LaunchedEffect
+    // 版本 API 仅车机模式使用（高级衍生功能）；手机版 / 电视版保持原样不请求。
+    LaunchedEffect(compact, appMode) {
+        if (appMode != AppMode.CAR) {
+            updateInfo = null
+            updateChecking = false
+            return@LaunchedEffect
+        }
         updateChecking = true
         val res = withContext(Dispatchers.IO) {
             runCatching {
@@ -229,6 +241,17 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         },
                     )
                 }
+            }
+        }
+
+        // ── App mode ────────────────────────────────────────────────────────
+        item { SectionHeader("使用模式", Icons.Default.Devices) }
+        item {
+            SettingsCard(onClick = { onRequestModeSwitch?.invoke() }) {
+                TitleValue(
+                    "当前模式",
+                    "${currentMode.displayName} · 点击切换",
+                )
             }
         }
 
