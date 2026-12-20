@@ -17,18 +17,9 @@
 .cxx
 local.properties
 .kotlin
-.gemini/
 .agents/
 /.idea/
-docs/github_report_*.md
 
-# Fastlane
-fastlane/report.xml
-fastlane/Preview.html
-fastlane/screenshots
-fastlane/test_output
-fastlane/README.md
-Gemfile.lock
 vendor/downloads/
 InstallerX-Revived-main
 # android-re: decompiled APKs and analysis output (large, regenerable)
@@ -36,7 +27,7 @@ android-re-workspace/
 
 # Firebase config for the `play` flavor and TV app — carries our project's API key and app id, and its
 # presence is what enables the play/firebase variants. Kept out of the public repo; CI writes it
-# from the GOOGLE_SERVICES_JSON secret. See docs/FIREBASE.md.
+# from the GOOGLE_SERVICES_JSON secret.
 app/src/play/google-services.json
 app/google-services.json
 tv/google-services.json

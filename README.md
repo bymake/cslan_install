@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="fastlane/metadata/android/en-US/images/icon.png" width="120" height="120">
+  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp" width="120" height="120">
   <h1>Install car and tv</h1>
   <p><strong>通用安装</strong> —— 一套代码，两种形态：车机 / 手机竖屏紧凑版，Android TV 横屏版。</p>
   <p>安装 <strong>APK / APKS / XAPK / APKM / APK+</strong>（含分卷与 OBB），远程下载安装，批量管理已装应用，Shizuku / Root 静默安装；并内置车控「高级」模块：云端下发权限与参数，本地执行。</p>
@@ -151,7 +151,6 @@ core/                安装 / 管理引擎
 updater/             应用内更新
 wearos/              手表端
 webapi/              云端参数中心（Python）
-fastlane*/           发布元数据
 ```
 
 ---
