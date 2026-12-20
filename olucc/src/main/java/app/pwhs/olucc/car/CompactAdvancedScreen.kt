@@ -1,5 +1,6 @@
 package app.pwhs.olucc.car
 
+import android.app.NotificationManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -106,8 +107,9 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
     var message by remember { mutableStateOf("") }
 
     // 功能 01：方向盘
-    var mediaTakeover by remember { mutableStateOf(AdvancedPrefs.mediaTakeover(context)) }
-    var keyChannelOn by remember { mutableStateOf(WheelKeyAccessibilityService.isEnabled(context)) }
+    val initialKeyChannelOn = WheelKeyAccessibilityService.isEnabled(context)
+    var keyChannelOn by remember { mutableStateOf(initialKeyChannelOn) }
+    var mediaTakeover by remember { mutableStateOf(AdvancedPrefs.mediaTakeover(context) && initialKeyChannelOn) }
     val forwardEnabled by remember { mutableStateOf(AdvancedPrefs.forwardEnabled(context)) }
     var customForwardEnabled by remember { mutableStateOf(AdvancedPrefs.customForwardEnabled(context)) }
     var customTarget by remember { mutableStateOf(AdvancedPrefs.customTarget(context)) }
@@ -148,6 +150,16 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
 
     // 后台保活
     var backgroundEnabled by remember { mutableStateOf(AdvancedPrefs.backgroundEnabled(context)) }
+    val notificationManager = remember { context.getSystemService(NotificationManager::class.java) }
+    var notificationsAllowed by remember {
+        mutableStateOf(notificationManager?.areNotificationsEnabled() ?: true)
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            notificationsAllowed = notificationManager?.areNotificationsEnabled() ?: true
+            delay(1500)
+        }
+    }
     // HiCar（内置 OpenHC）：后台保活下方的滑动开关；只开关 HiCar，不自动跳转界面
     var hiCarEnabled by remember { mutableStateOf(AdvancedPrefs.hiCarEnabled(context)) }
 
@@ -160,6 +172,18 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             AdvancedPrefs.wechatForwardEnabled(context), AdvancedPrefs.wechatTarget(context),
             customForwardEnabled, customTarget,
         )
+    }
+
+    // 从系统无障碍设置返回或权限被关闭时，实时同步按键通道状态
+    LaunchedEffect(Unit) {
+        while (true) {
+            val enabled = WheelKeyAccessibilityService.isEnabled(context)
+            if (enabled != keyChannelOn) {
+                keyChannelOn = enabled
+                if (!enabled) mediaTakeover = false
+            }
+            delay(1000)
+        }
     }
 
     fun runAction(label: String, block: () -> String) {
@@ -333,6 +357,19 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                     }
                     Spacer(Modifier.height(6.dp))
                     SwitchRow("接管媒体键", mediaTakeover) {
+                        val channelOn = WheelKeyAccessibilityService.isEnabled(context)
+                        keyChannelOn = channelOn
+                        if (it && !channelOn) {
+                            // 没有无障碍权限：滑一下先亮起，随后弹回关闭，不允许停留在开启态
+                            mediaTakeover = true
+                            message = "按键通道未开启，无法开启接管：请先开启无障碍权限"
+                            scope.launch {
+                                delay(260)
+                                mediaTakeover = false
+                            }
+                            WheelKeyAccessibilityService.requestResync()
+                            return@SwitchRow
+                        }
                         mediaTakeover = it
                         persistWheel() // commit 写盘：advanced_panel.media_takeover
                         MediaKeyDispatcher.resetDebounce()
@@ -577,32 +614,48 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                 item { SectionTitle(code = "SYS", title = "后台保活", caption = "前台服务 · 看门狗") }
                 item {
                     SectionCard("后台运行") {
-                        SwitchRow("后台保活（常驻通知）", backgroundEnabled) {
-                            backgroundEnabled = it
-                            AdvancedPrefs.setBackgroundEnabled(context, it)
-                            if (it) {
-                                AdvancedKeepAliveService.start(context)
-                                message = "后台保活已开启"
-                            } else {
-                                if (!AdvancedPrefs.keepAliveNeeded(context)) {
-                                    AdvancedKeepAliveService.stop(context)
+                        Column(Modifier.fillMaxWidth()) {
+                            SwitchRow("后台保活", backgroundEnabled) {
+                                backgroundEnabled = it
+                                AdvancedPrefs.setBackgroundEnabled(context, it)
+                                if (it) {
+                                    AdvancedKeepAliveService.start(context)
+                                    message = "后台保活已开启"
+                                } else {
+                                    if (!AdvancedPrefs.keepAliveNeeded(context)) {
+                                        AdvancedKeepAliveService.stop(context)
+                                    }
+                                    message = "后台保活已关闭"
                                 }
-                                message = "后台保活已关闭"
                             }
+                            Text(
+                                "保活状态：${if (backgroundEnabled) "已开启" else "已关闭"}${if (backgroundEnabled && !notificationsAllowed) " · 通知权限未授权" else ""}",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
+                                color = if (backgroundEnabled) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                            )
                         }
-                        Spacer(Modifier.height(3.dp))
-                        SwitchRow("HiCar", hiCarEnabled) {
-                            hiCarEnabled = it
-                            if (it) {
-                                app.pwhs.olucc.car.advanced.HiCarBridge.enable(context)
-                                message = "HiCar 已开启"
-                            } else {
-                                app.pwhs.olucc.car.advanced.HiCarBridge.disable(context)
-                                message = "HiCar 已关闭"
+                        Spacer(Modifier.height(6.dp))
+                        Column(Modifier.fillMaxWidth()) {
+                            SwitchRow("HiCar", hiCarEnabled) {
+                                hiCarEnabled = it
+                                if (it) {
+                                    app.pwhs.olucc.car.advanced.HiCarBridge.enable(context)
+                                    message = "HiCar 已开启"
+                                } else {
+                                    app.pwhs.olucc.car.advanced.HiCarBridge.disable(context)
+                                    message = "HiCar 已关闭"
+                                }
                             }
+                            Text(
+                                "当前状态：${if (hiCarEnabled) "已开启" else "已关闭"}",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
+                                color = if (hiCarEnabled) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                            )
                         }
                         if (hiCarEnabled) {
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(6.dp))
                             AdvButton(
                                 "打开 HiCar 连接界面",
                                 {
@@ -613,21 +666,6 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                                 compact = true,
                                 primary = false,
                                 modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        Spacer(Modifier.height(5.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(5.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                "当前状态：${if (hiCarEnabled) "HiCar 已开启" else "HiCar 已关闭"} · ${if (backgroundEnabled) "后台保活已开启" else "后台保活已关闭"}",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
