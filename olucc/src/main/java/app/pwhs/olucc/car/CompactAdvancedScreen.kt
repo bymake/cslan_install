@@ -148,9 +148,8 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
 
     // 后台保活
     var backgroundEnabled by remember { mutableStateOf(AdvancedPrefs.backgroundEnabled(context)) }
-    // HiCar（内置 OpenHC）：后台保活下方的滑动开关
+    // HiCar（内置 OpenHC）：后台保活下方的滑动开关；只开关 HiCar，不自动跳转界面
     var hiCarEnabled by remember { mutableStateOf(AdvancedPrefs.hiCarEnabled(context)) }
-    var syncStatus by remember { mutableStateOf(AdvancedPrefs.lastSyncStatus(context)) }
 
     fun friendlyError(err: Throwable?): String =
         err?.message.orEmpty().ifBlank { err?.javaClass?.simpleName ?: "未知错误" }
@@ -214,11 +213,10 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) {
         refreshStatus()
     }
-    LaunchedEffect(backgroundEnabled) {
-        while (backgroundEnabled) {
-            syncStatus = AdvancedPrefs.lastSyncStatus(context)
-            delay(3000)
-        }
+    LaunchedEffect(message, busy) {
+        if (message.isBlank() || busy) return@LaunchedEffect
+        delay(if (isErrorText(message)) 5000L else 2500L)
+        message = ""
     }
     // 从系统无障碍页返回后自动复核按键通道状态（用户点了"详情页/设置页"回来就能看到结果）
     LaunchedEffect(Unit) {
@@ -586,7 +584,9 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                                 AdvancedKeepAliveService.start(context)
                                 message = "后台保活已开启"
                             } else {
-                                AdvancedKeepAliveService.stop(context)
+                                if (!AdvancedPrefs.keepAliveNeeded(context)) {
+                                    AdvancedKeepAliveService.stop(context)
+                                }
                                 message = "后台保活已关闭"
                             }
                         }
@@ -600,7 +600,6 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                                 app.pwhs.olucc.car.advanced.HiCarBridge.disable(context)
                                 message = "HiCar 已关闭"
                             }
-                            syncStatus = AdvancedPrefs.lastSyncStatus(context)
                         }
                         if (hiCarEnabled) {
                             Spacer(Modifier.height(4.dp))
@@ -617,12 +616,6 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                             )
                         }
                         Spacer(Modifier.height(5.dp))
-                        Text(
-                            "关闭界面后仍在后台运行：前台服务 + 10 分钟看门狗 + 开机自启。HiCar 开启后，方向盘媒体键优先转给已连接的 HiCar 手机，未连接时仍由本地媒体切换处理。",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 14.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(5.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
@@ -632,7 +625,7 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                             )
                             Spacer(Modifier.width(5.dp))
                             Text(
-                                "当前状态：${syncStatus.ifBlank { "等待同步" }}",
+                                "当前状态：${if (hiCarEnabled) "HiCar 已开启" else "HiCar 已关闭"} · ${if (backgroundEnabled) "后台保活已开启" else "后台保活已关闭"}",
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

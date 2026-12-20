@@ -103,7 +103,7 @@ object HiCarBridge {
         }
     }
 
-    /** 高级页打开 HiCar 开关：落盘 + 拉起保活 + 打开 OpenHC 连接界面。 */
+    /** 高级页打开 HiCar 开关：落盘 + 拉起保活；不自动跳转界面，由「打开 HiCar 连接界面」按钮进入。 */
     fun enable(context: Context) {
         AdvancedPrefs.setHiCarEnabled(context, true)
         ensureOpenHcDefaults(context)
@@ -111,7 +111,6 @@ object HiCarBridge {
         AdvancedPrefs.saveSyncStatus(context, "HiCar 已开启")
         runCatching { AdvancedKeepAliveService.start(context) }
             .onFailure { Log.w(TAG, "HiCar 开启时启动保活失败：${it.javaClass.simpleName}: ${it.message}") }
-        openUi(context)
     }
 
     /**
