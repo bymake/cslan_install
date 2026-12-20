@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -49,7 +48,7 @@ import io.github.gcbond.openhc.settings.AppSettings
 private val RAIL_MIN = 700.dp
 
 /**
- * 设置页：顶栏左边「返回」和「设置」，右边一句生效说明。宽屏左边是分类目录（画面、连接方式、启动、
+ * 设置页：顶栏左边「返回」，右边「设置」；生效说明放在顶栏下面。宽屏左边是分类目录（画面、连接方式、启动、
  * 声音、方向盘按键、诊断），右边只显示选中的那一类；窄屏不排目录，各组从上到下排一列。版本行在最下面。
  * 大部分设置下次连接时生效，个别项（自动连接、开机启动等）在各自说明里写了；回首页时有连接正用着旧设置会弹框提醒
  * （见 [io.github.gcbond.openhc.settings.ReconnectReminder]）。
@@ -83,14 +82,20 @@ internal fun SettingsScreen(
                     .fillMaxSize()
                     .padding(horizontal = side),
             ) {
-                SettingsTopBar(onBack, showHint = rail, Modifier.padding(top = if (compact) 10.dp else 18.dp))
+                SettingsTopBar(onBack, Modifier.padding(top = if (compact) 10.dp else 18.dp))
+                Text(
+                    stringResource(R.string.settings_apply_hint),
+                    style = UiType.footer(compact),
+                    color = Palette.Muted,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
                 if (rail) {
                     var selected by rememberSaveable { mutableStateOf(SettingsCategory.PICTURE) }
                     Row(
                         Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(top = if (compact) 12.dp else 20.dp),
+                            .padding(top = if (compact) 8.dp else 12.dp),
                     ) {
                         Column(
                             Modifier
@@ -117,12 +122,6 @@ internal fun SettingsScreen(
                         }
                     }
                 } else {
-                    Text(
-                        stringResource(R.string.settings_apply_hint),
-                        style = UiType.footer(compact),
-                        color = Palette.Muted,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
                     Column(
                         Modifier
                             .weight(1f)
@@ -221,28 +220,12 @@ private fun NavItem(category: SettingsCategory, selected: Boolean, onClick: () -
     }
 }
 
-/** 顶栏：左边「返回」和「设置」，右边一句生效说明（窄屏放到顶栏下面）。 */
+/** 顶栏：左边「返回」，右边「设置」标题。 */
 @Composable
-private fun SettingsTopBar(onBack: () -> Unit, showHint: Boolean, modifier: Modifier = Modifier) {
+private fun SettingsTopBar(onBack: () -> Unit, modifier: Modifier = Modifier) {
     TopBar(
-        start = {
-            TopBarButton(stringResource(R.string.action_back), onBack, glyph = Glyphs.Back)
-            Spacer(Modifier.width(16.dp))
-            PageTitle(stringResource(R.string.settings_title))
-        },
-        end = {
-            if (showHint) {
-                Text(
-                    stringResource(R.string.settings_apply_hint),
-                    style = UiType.footer(LocalCompact.current),
-                    color = Palette.Muted,
-                    textAlign = TextAlign.End,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 240.dp),
-                )
-            }
-        },
+        start = { TopBarButton(stringResource(R.string.action_back), onBack, glyph = Glyphs.Back) },
+        end = { PageTitle(stringResource(R.string.settings_title)) },
         modifier = modifier,
     )
 }
