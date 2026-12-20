@@ -61,7 +61,7 @@ function findUnused(resPath) {
 }
 
 findUnused('mobile/src/main/res/values/strings.xml');
-findUnused('tv/src/main/res/values/strings.xml');
+findUnused('olucc/src/main/res/values/strings.xml');
 
 if (!process.argv.includes('--remove')) {
     console.log('\nRun with --remove to delete these strings.');

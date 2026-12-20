@@ -13,4 +13,4 @@ This repository is based on
 - **车机高级模块（仅 CAR 模式）**：高级页全部功能本机执行，包括方向盘媒体键派发、188/189 按键映射、自启动、座椅加热联动、车况读取、后台保活、无障碍与通知使用权通道、内置 HiCar（OpenHC）。
 - **版本检查**：保留可选 `webapi/` 的 `/api/app/version` 与更新包下载链路；App 读取自身版本号，读取失败时使用 `BuildConfig` 兜底。`webapi/` 继续保留，其余接口兼容保留但当前 App 不再调用。
 - **品牌与本地化**：应用名「通用安装」、橙色下载箭头图标与 TV banner、中文上传页面与响应、设置页项目联系方式文案。
-- **构建**：Gradle wrapper 使用适配国内网络的发行源；`:app` / `:updater` / `:wearos` 等独立模块源码保留在仓库中，主产物由 `:tv:assembleRelease` 生成。
+- **构建**：Gradle wrapper 使用适配国内网络的发行源；`:app` / `:updater` / `:wearos` 等独立模块源码保留在仓库中，主产物由 `:olucc:assembleRelease` 生成。
