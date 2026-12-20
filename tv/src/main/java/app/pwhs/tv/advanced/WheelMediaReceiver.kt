@@ -10,13 +10,13 @@ import app.pwhs.tv.mode.AppModeStore
 /**
  * 车机方向盘媒体键接收器。
  *
- * 车机（Visteon VehicleService 侧）在按方向盘键时发的广播族：
- *  1. act=com.ts.cockpit.carplay.action.media       extra carplay_media_type=3(下一首)/4(上一首)
- *  2. act=com.ts.cockpit.carplay.action.media.fast  长按快进/快退
- *  3. act=com.ts.cockpit.carplay.action.sirikey     extra carplay_sirikey_type（语音键/自定义键，待现场标定）
+ * 车机在按下方向盘键时发送的广播：
+ *  1. com.ts.cockpit.carplay.action.media       extra carplay_media_type=3(下一首)/4(上一首)
+ *  2. com.ts.cockpit.carplay.action.media.fast  长按快进/快退
+ *  3. com.ts.cockpit.carplay.action.sirikey     extra carplay_sirikey_type（语音键/自定义键）
  *
- * 1 交给 MediaKeyDispatcher 按现场通道顺序派发给真正在放的播放器（汽水音乐 / 网易云 IoT 等）；
- * 2、3 目前只记录到日志与本机状态（自定义触发的动作要先拿到现场键值再接线）。
+ * 1 交给 MediaKeyDispatcher 派发给当前播放器；
+ * 2、3 记录到日志与本地状态，type=189 时按自定义键映射处理。
  *
  * 开关：高级页「接管媒体键」（AdvancedPrefs.mediaTakeover），默认开启。
  */

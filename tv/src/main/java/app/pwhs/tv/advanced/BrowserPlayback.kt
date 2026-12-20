@@ -11,12 +11,10 @@ import android.os.Looper
 import android.util.Log
 
 /**
- * 按车控协议实现： `automation.BrowserPlayback`（BrowserPlayback.kt）复刻。
- *
- * 用 MediaBrowser 连目标播放器导出的浏览服务 → 拿到 sessionToken → MediaController：
- *  - `applyState(state)`：state==3(PLAYING) → playing=true；state 属于 2/3/6/8 → controllable=true；
+ * 通过 MediaBrowser 连接目标播放器的浏览服务，获取 sessionToken 与 MediaController：
+ *  - 收到 playbackState 后同步 playing / controllable 状态；
  *  - `skip(type)`：3 → skipToNext()，4 → skipToPrevious()；
- *  - `stop()`：清 controller / 断 browser / 状态清零。
+ *  - `stop()`：清除 controller、断开 browser 并重置状态。
  */
 class BrowserPlayback(
     private val packageName: String,
@@ -27,13 +25,12 @@ class BrowserPlayback(
 
     private var browser: MediaBrowser? = null
     private var controller: MediaController? = null
-    private var connected = false
     private var playing = false
     private var controllable = false
 
     fun ensure(context: Context) {
         if (browser != null) return
-        // base：getPackageInfo(packageName, 0) 抛异常（没装）→ 直接 return，不建 MediaBrowser
+        // 未安装目标应用时直接返回，不建立 MediaBrowser
         val installed = runCatching { context.packageManager.getPackageInfo(packageName, 0) }
         if (installed.isFailure) return
 
@@ -44,7 +41,6 @@ class BrowserPlayback(
             component,
             object : MediaBrowser.ConnectionCallback() {
                 override fun onConnected() {
-                    connected = true
                     val token = browser?.sessionToken
                     if (token == null) {
                         playing = false
@@ -66,7 +62,6 @@ class BrowserPlayback(
                 }
 
                 override fun onConnectionFailed() {
-                    connected = false
                     playing = false
                     controllable = false
                     controller = null
@@ -75,7 +70,6 @@ class BrowserPlayback(
                 }
 
                 override fun onConnectionSuspended() {
-                    connected = false
                     playing = false
                     controllable = false
                     controller = null
@@ -101,8 +95,6 @@ class BrowserPlayback(
             value == PlaybackState.STATE_CONNECTING           // 8
     }
 
-    fun isConnected(): Boolean = connected
-
     fun isControllable(): Boolean = controllable
 
     fun isPlaying(): Boolean = playing
@@ -111,7 +103,7 @@ class BrowserPlayback(
     fun skip(type: Int): Boolean {
         val media = controller ?: return false
         val result = runCatching {
-            val controls = media.transportControls ?: return false
+            val controls = media.transportControls
             when (type) {
                 3 -> controls.skipToNext()
                 4 -> controls.skipToPrevious()
@@ -126,32 +118,23 @@ class BrowserPlayback(
         controller = null
         runCatching { browser?.disconnect() }
         browser = null
-        connected = false
         playing = false
         controllable = false
     }
 }
 
-/**
- * 按车控协议实现： `automation.NeteasePlayback`：
- * BrowserPlayback("com.netease.cloudmusic.iot", "com.netease.cloudmusic.service.AutomotiveService", "NeteasePlayback")
- */
+/** 网易云 IoT 播放器会话。 */
 object NeteasePlayback {
     const val PACKAGE = "com.netease.cloudmusic.iot"
     private const val SERVICE = "com.netease.cloudmusic.service.AutomotiveService"
     private val probe = BrowserPlayback(PACKAGE, SERVICE, "NeteasePlayback")
 
     fun ensure(context: Context) = probe.ensure(context)
-    fun isConnected(): Boolean = probe.isConnected()
     fun isPlaying(): Boolean = probe.isPlaying()
     fun stop() = probe.stop()
 }
 
-/**
- * 按车控协议实现： `automation.AuxioPlayback`：
- * BrowserPlayback("org.oxycblt.auxio.debug", "org.oxycblt.auxio.AuxioService", "AuxioPlayback")
- * 兜底广播的接收器组件 = org.oxycblt.auxio.playback.service.MediaButtonReceiver
- */
+/** Auxio 播放器会话。 */
 object AuxioPlayback {
     const val PACKAGE = "org.oxycblt.auxio.debug"
     private const val SERVICE = "org.oxycblt.auxio.AuxioService"
@@ -160,7 +143,6 @@ object AuxioPlayback {
 
     fun ensure(context: Context) = probe.ensure(context)
     fun isControllable(): Boolean = probe.isControllable()
-    fun isPlaying(): Boolean = probe.isPlaying()
     fun skip(type: Int): Boolean = probe.skip(type)
     fun stop() = probe.stop()
 }

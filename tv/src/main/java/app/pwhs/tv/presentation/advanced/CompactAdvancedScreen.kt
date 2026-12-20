@@ -1,17 +1,8 @@
 package app.pwhs.tv.presentation.advanced
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,12 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Logout
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,26 +32,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.pwhs.tv.advanced.AdvancedKeepAliveService
@@ -85,12 +57,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 竖屏「高级」页：本地 WebAPI 控制面板。
- * - 登录鉴权（token 与 API 地址持久化到 SharedPreferences）
- * - 功能 6/7/9 控制入口，全部走本地 WebAPI
- * - 后台保活开关：前台服务 + 看门狗 + 开机自启
+ * 竖屏「高级」页。
+ * - 方向盘媒体键、按键映射与自启动配置
+ * - 转速联动座椅加热与本地车况显示
+ * - 后台保活、开机自启与 HiCar 开关
  */
-/** 一次刷新里从车机 VHAL 直读到的本地车况（全部本地实现，不再走 webapi）。 */
+/** 一次刷新中从车机读取到的本地车况。 */
 private data class LocalSignals(
     val temp: CarSignals.Signal,
     val rpm: CarSignals.Signal,
@@ -181,7 +153,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
         else -> "${signal.value.toInt()} rpm（静态）"
     }
 
-    /** 全部本地读取车况，不再请求任何 webapi / 登录接口。 */
+    /** 本地读取车况。 */
     fun refreshStatus() {
         if (busy) return
         scope.launch {
@@ -296,7 +268,6 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             .padding(horizontal = 14.dp),
     ) {
         CompactPageHeader(title = "高级")
-        // 本地模式：不再显示登录界面/账号卡片，所有功能在本机直接读取与执行
         if (message.isNotBlank()) {
             StatusBanner(message, error = isErrorText(message))
             Spacer(Modifier.height(6.dp))
@@ -339,7 +310,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                         mediaTakeover = it
                         persistWheel() // commit 写盘：advanced_panel.media_takeover
                         MediaKeyDispatcher.resetDebounce()
-                        // 开 / 关都通知保活服务重新应用：开 → 注销旧接收器后再注册新的；关 → 注销接收器
+                        // 开 / 关都通知保活服务重新应用：开 → 重新注册接收器；关 → 注销接收器
                         AdvancedKeepAliveService.start(context)
                         WheelKeyAccessibilityService.requestResync()
                         keyChannelOn = WheelKeyAccessibilityService.isEnabled(context)
@@ -347,10 +318,8 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                         else "媒体键接管已关闭（已写盘并注销按键接收器）"
                     }
                     Spacer(Modifier.height(4.dp))
-                    // 车机只把自己的应用接在方向盘按键上，第三方播放器收不到按键，
-                    // 必须靠无障碍在系统层拦键（按车控协议实现的做法）。
-                    // 原「详情页 / 设置页 / 重新检测」三个按钮实测本车机无效（无系统无障碍设置页：
-                    // 详情页无 Activity 解析，设置页落到 frameworkpackagestubs 空壳），已删除。
+                    // 车机只把自身应用接在方向盘按键上，第三方播放器收不到按键，
+                    // 需要通过无障碍服务在系统层拦截。
                     Text(
                         if (keyChannelOn) "按键通道：已开启" else "按键通道：未开启",
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
@@ -648,201 +617,6 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun LoginPanel(
-    baseUrl: String,
-    onBaseUrlChange: (String) -> Unit,
-    username: String,
-    onUsernameChange: (String) -> Unit,
-    password: String,
-    onPasswordChange: (String) -> Unit,
-    busy: Boolean,
-    error: String,
-    onLogin: () -> Unit,
-) {
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(
-                brush = Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f),
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f),
-                    ),
-                ),
-                shape = shape,
-            )
-            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), shape)
-            .padding(14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Lock,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text(
-                    "本地控制台",
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 20.sp),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    "登录后管理方向盘、座舱与座椅联动",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, lineHeight = 14.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        CompactField(
-            label = "API 地址",
-            value = baseUrl,
-            onValueChange = onBaseUrlChange,
-            placeholder = "http://192.168.1.10:8090",
-            keyboardType = KeyboardType.Uri,
-        )
-        Spacer(Modifier.height(9.dp))
-        CompactField(
-            label = "用户名",
-            value = username,
-            onValueChange = onUsernameChange,
-            placeholder = "admin",
-        )
-        Spacer(Modifier.height(9.dp))
-        CompactField(
-            label = "密码",
-            value = password,
-            onValueChange = onPasswordChange,
-            placeholder = "输入密码",
-            password = true,
-        )
-        Spacer(Modifier.height(12.dp))
-        AdvButton(
-            text = if (busy) "登录中…" else "登录",
-            onClick = onLogin,
-            enabled = !busy,
-            compact = true,
-            fontSize = 12.sp,
-            modifier = Modifier.fillMaxWidth().height(36.dp),
-        )
-        if (error.isNotBlank()) {
-            Spacer(Modifier.height(9.dp))
-            StatusBanner(error, error = true)
-        }
-    }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun AccountCard(
-    username: String,
-    baseUrl: String,
-    status: String,
-    busy: Boolean,
-    onRefresh: () -> Unit,
-    onLogout: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f))
-            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 10.dp, vertical = 9.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    username.take(1).uppercase().ifBlank { "A" },
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    username.ifBlank { "admin" },
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    baseUrl,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            if (status.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (status.startsWith("已连接")) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.error
-                            ),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        status,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            AdvButton(
-                text = "刷新",
-                onClick = onRefresh,
-                enabled = !busy,
-                compact = true,
-                icon = Icons.Rounded.Refresh,
-                primary = false,
-                modifier = Modifier.weight(1f),
-            )
-            AdvButton(
-                text = "退出登录",
-                onClick = onLogout,
-                compact = true,
-                icon = Icons.Rounded.Logout,
-                primary = false,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
 private fun StatusBanner(text: String, error: Boolean) {
     val color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     Row(
@@ -959,86 +733,6 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun CompactField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    password: Boolean = false,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    modifier: Modifier = Modifier,
-) {
-    var focused by remember { mutableStateOf(false) }
-    var showPassword by remember { mutableStateOf(false) }
-    val borderColor by animateColorAsState(
-        targetValue = if (focused) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-        animationSpec = tween(140),
-        label = "fieldBorder",
-    )
-    Column(modifier = modifier) {
-        if (label.isNotBlank()) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(3.dp))
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, borderColor, RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) {
-                    Text(
-                        placeholder,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                    )
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 12.sp,
-                        lineHeight = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    visualTransformation = if (password && !showPassword) PasswordVisualTransformation() else VisualTransformation.None,
-                    keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { focused = it.isFocused },
-                )
-            }
-            if (password) {
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    if (showPassword) "隐藏" else "显示",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable { showPassword = !showPassword }
-                        .padding(horizontal = 4.dp, vertical = 3.dp),
-                )
-            }
-        }
-    }
-}
-
 /** 高级页专用小号按钮：复用全局 Apple 按钮表面，仅保留紧凑尺寸与字号，配色沿用主题。 */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -1048,7 +742,6 @@ private fun AdvButton(
     modifier: Modifier = Modifier,
     primary: Boolean = true,
     enabled: Boolean = true,
-    icon: ImageVector? = null,
     compact: Boolean = true,
     fontSize: TextUnit = 11.5.sp,
 ) {
@@ -1061,23 +754,15 @@ private fun AdvButton(
         shape = RoundedCornerShape(10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = fontSize, lineHeight = fontSize * 1.2f),
+            fontWeight = FontWeight.SemiBold,
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) {
-                Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(4.dp))
-            }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium.copy(fontSize = fontSize, lineHeight = fontSize * 1.2f),
-                fontWeight = FontWeight.SemiBold,
-                color = fg,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        )
     }
 }
 

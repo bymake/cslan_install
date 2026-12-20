@@ -4,23 +4,23 @@ import android.content.Context
 import android.util.Log
 
 /**
- * 车况直读：通过反射访问 android.car.CarPropertyManager，读车机 VHAL 的真实车外温度与转速。
+ * 车况直读：通过反射访问 android.car.CarPropertyManager，读取车机 VHAL 的车外温度与转速。
  *
- * 为什么用反射：android.car 是车机上的系统 jar，不随普通 App 一起编译分发；
- * 用反射可避免把 SDK 私有 jar 打进依赖，同时在没有 android.car 的设备上自动降级（返回空读数）。
+ * 为什么用反射：android.car 是车机系统 jar，不随普通 App 编译分发；
+ * 反射方式无需打包私有 SDK jar，在没有 android.car 的设备上自动降级为空读数。
  *
- * 权限（本机均为 normal 级，清单声明即授予）：CAR_EXTERIOR_ENVIRONMENT / CAR_POWERTRAIN。
+ * 权限（均为 normal 级，清单声明即授予）：CAR_EXTERIOR_ENVIRONMENT / CAR_POWERTRAIN。
  *
- * 温度属性候选（按优先级试，命中即返回）：
- *  - 0x2E23BFC   供应商自定义温度（现场给出，本机 HAL 报 not supported）
- *  - 0x1787BDB1  供应商自定义温度（现场给出，本机 HAL 报 not supported）
- *  - 0x11600703  ENV_OUTSIDE_TEMPERATURE（Android 标准车外温度，本机唯一有值）
+ * 温度属性候选（按优先级尝试，命中即返回）：
+ *  - 0x2E23BFC   供应商自定义温度
+ *  - 0x1787BDB1  供应商自定义温度
+ *  - 0x11600703  ENV_OUTSIDE_TEMPERATURE（Android 标准车外温度）
  */
 object CarSignals {
 
     private const val TAG = "CarTools"
 
-    /** 供应商自定义温度属性（现场核对过的地址）。 */
+    /** 供应商自定义温度属性。 */
     const val PROP_VENDOR_TEMP_1 = 0x2E23BFC
     const val PROP_VENDOR_TEMP_2 = 0x1787BDB1
 
@@ -135,14 +135,10 @@ object CarSignals {
         return Signal(null, 0L, PROP_ENV_OUTSIDE_TEMPERATURE)
     }
 
-    /** 只要温度数值的便捷入口（读不到返回 null）。 */
-    fun readOutsideTemperature(context: Context): Float? =
-        readOutsideTemperatureSignal(context).value
-
     /**
      * 发动机转速（rpm）。
-     * 优先走 Visteon 私有属性 0x2141a002（car_service shell：get-property-value → int32Values[12]）；
-     * 读不到再退回 Android 标准属性 0x11600305（本机实测一直是「未上报」）。
+     * 优先读取 Visteon 私有属性 0x2141a002（car_service shell：get-property-value → int32Values[12]）；
+     * 读不到时退回 Android 标准属性 0x11600305。
      */
     fun readEngineRpmSignal(context: Context): Signal {
         val vendor = runCatching { EngineHeat.readRpm() }.getOrNull()
@@ -158,18 +154,5 @@ object CarSignals {
         }
         Log.i(TAG, "转速 = $value rpm (timestamp=${signal.timestamp})")
         return signal
-    }
-
-    fun readEngineRpm(context: Context): Float? = readEngineRpmSignal(context).value
-
-    /** 诊断信息：每个候选属性的原始读数，便于现场定位到底哪个地址有值。 */
-    fun diagnose(context: Context): String {
-        if (car(context) == null) return "android.car 不可用（非车机或非 Android Automotive）"
-        val temp = TEMP_CANDIDATES.joinToString(" | ") { id ->
-            val s = readProperty(context, id)
-            "0x${Integer.toHexString(id)}=${s.value?.toString() ?: "N/A"}@${s.timestamp}"
-        }
-        val rpm = readProperty(context, PROP_ENGINE_RPM)
-        return "$temp | RPM=${rpm.value?.toString() ?: "N/A"}@${rpm.timestamp}"
     }
 }

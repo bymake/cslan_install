@@ -22,14 +22,11 @@ object AppUpdater {
     )
 
     fun checkVersion(baseUrl: String, packageName: String, versionCode: Long): VersionInfo {
-        val json = AdvancedApi(baseUrl, null).get(
-            AdvancedApi.versionPath(packageName, versionCode),
-            auth = false,
-        )
+        val json = AdvancedApi(baseUrl).get(AdvancedApi.versionPath(packageName, versionCode))
         return parse(json)
     }
 
-    fun parse(json: JSONObject): VersionInfo = VersionInfo(
+    private fun parse(json: JSONObject): VersionInfo = VersionInfo(
         versionName = json.optString("versionName"),
         versionCode = json.optLong("versionCode"),
         downloadUrl = json.optString("downloadUrl"),

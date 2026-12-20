@@ -14,9 +14,9 @@ import io.github.gcbond.openhc.core.common.MalformedMessageException
  * ```
  *
  * 协议是能力位，bit0 = TCP。车机接受时回状态 0、自己新开的监听端口、协议 1；
- * 拒绝时回状态 1、端口 0、协议 0。通道、业务号、标签照抄请求。
+ * 拒绝时回状态 1、端口 0、协议 0。通道、业务号、标签与请求保持一致。
  *
- * 蓝牙控制通道上的 RFCOMM 子通道请求（协议 0）：应答的端口位填 RFCOMM 通道号，协议照抄请求，
+ * 蓝牙控制通道上的 RFCOMM 子通道请求（协议 0）：应答的端口位填 RFCOMM 通道号，协议与请求一致，
  * 末尾带 16 字节的服务 UUID；TCP 的应答不带 uuid。
  */
 internal object SocketMessages {

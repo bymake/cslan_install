@@ -1,7 +1,6 @@
 package app.pwhs.tv.presentation.settings
 
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import app.pwhs.tv.util.LocaleHelper
 import android.content.Intent
 import android.net.Uri
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -50,7 +48,6 @@ import app.pwhs.tv.LocalAppMode
 import app.pwhs.tv.LocalTvCompactLayout
 import app.pwhs.tv.mode.AppMode
 import app.pwhs.tv.mode.AppModeStore
-import app.pwhs.tv.ui.components.QrCode
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Brightness4
@@ -68,6 +65,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.pwhs.core.data.local.SharedPrefsKeys
@@ -79,7 +77,6 @@ import app.pwhs.tv.advanced.AdvancedPrefs
 import app.pwhs.tv.advanced.AppUpdater
 import app.pwhs.tv.ui.theme.accentSwatchColor
 import app.pwhs.tv.ui.components.TouchBox
-import app.pwhs.tv.ui.components.TouchSwitch
 import app.pwhs.tv.ui.components.AppleButtonSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
@@ -116,12 +113,12 @@ fun SettingsScreen(
     val version = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull().orEmpty()
+        }.getOrNull().orEmpty().ifBlank { app.pwhs.tv.BuildConfig.VERSION_NAME }
     }
     val versionCode = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
-        }.getOrNull() ?: 0L
+        }.getOrNull()?.takeIf { it > 0L } ?: app.pwhs.tv.BuildConfig.VERSION_CODE.toLong()
     }
     var updateInfo by remember { mutableStateOf<AppUpdater.VersionInfo?>(null) }
     var updateChecking by remember { mutableStateOf(false) }
@@ -139,7 +136,7 @@ fun SettingsScreen(
 
     val appMode = LocalAppMode.current
 
-    // 版本 API 仅车机模式使用（高级衍生功能）；手机版 / 电视版保持原样不请求。
+    // 版本检查仅车机模式使用；其他模式不请求版本服务。
     LaunchedEffect(compact, appMode) {
         if (appMode != AppMode.CAR) {
             updateInfo = null

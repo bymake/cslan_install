@@ -31,7 +31,7 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- 车机重启/更新后自动把本应用的无障碍按键通道补回启用列表（adb pm grant 一次即可） -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
-    <!-- 照 base.apk CabinInput：读取车机系统日志 onButtonClick: 188/189 获取方向盘键值（adb pm grant 一次） -->
+    <!-- 读取车机系统日志 onButtonClick: 188/189 获取方向盘键值（adb pm grant 一次） -->
     <uses-permission android:name="android.permission.READ_LOGS" />
     <!-- 读取 dumpsys bluetooth_manager 中的车机蓝牙地址（本车机 Settings.Secure 对普通应用不可读；adb pm grant 一次） -->
     <uses-permission android:name="android.permission.DUMP" />
@@ -78,7 +78,7 @@
                 android:resource="@xml/update_paths" />
         </provider>
 
-        <!-- 高级页：API 控制面板的后台保活服务 + 开机自启 + 看门狗（仅竖屏高级页开关控制） -->
+        <!-- 车机高级功能的后台保活服务 + 开机自启 + 看门狗（仅车机模式启用） -->
         <service
             android:name=".advanced.AdvancedKeepAliveService"
             android:enabled="false"
@@ -86,7 +86,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps local car API control panel session and configuration synced" />
+                android:value="Keeps local car controls and background status active" />
         </service>
         <receiver
             android:name=".advanced.AdvancedBootReceiver"
@@ -104,8 +104,8 @@
             android:enabled="false"
             android:exported="false" />
 
-        <!-- 车机方向盘媒体键：车机按下上/下一曲时发 com.ts.cockpit.carplay.action.media，
-             由本接收器换算成 87/88 并按现场通道顺序派发给真正在放的播放器。 -->
+        <!-- 车机方向盘媒体键：车机按下上/下一曲时发送 com.ts.cockpit.carplay.action.media，
+             由本接收器换算成 87/88 并派发给当前播放器。 -->
         <receiver
             android:name=".advanced.WheelMediaReceiver"
             android:enabled="false"
@@ -117,9 +117,9 @@
             </intent-filter>
         </receiver>
 
-        <!-- 方向盘媒体键的主通道（照车控协议）：无障碍按键过滤。
+        <!-- 方向盘媒体键主通道：无障碍按键过滤。
              车机只把它自己的应用接在方向盘按键上，第三方播放器收不到 KeyEvent，
-             广播也只在 CarPlay 场景才发；靠无障碍在系统层拦键再自行派发。
+             广播也只在 CarPlay 场景发送；通过无障碍在系统层拦截并派发。
              需用户在设置→无障碍手动开启一次（无 root 无法自动授权）。 -->
         <service
             android:name=".advanced.WheelKeyAccessibilityService"
@@ -135,10 +135,10 @@
                 android:resource="@xml/wheel_keys" />
         </service>
 
-        <!-- 方向盘媒体键 · 后台播放通道：通知使用权监听（只为了拿到
-             MediaSessionManager.getActiveSessions 授权，不读通知内容）。
-             汽水音乐 / 抖音在后台播放时无障碍竖滑落不到它们的窗口上，
-             靠这个拿到活动媒体会话的 MediaController 直接 skipToNext/skipToPrevious。 -->
+        <!-- 方向盘媒体键后台播放通道：通知使用权监听（只用于获取
+             MediaSessionManager.getActiveSessions 授权，不读取通知内容）。
+             汽水音乐 / 抖音在后台播放时无障碍竖滑无法落到其窗口，
+             通过活动媒体会话的 MediaController 直接 skipToNext/skipToPrevious。 -->
         <service
             android:name=".advanced.CarToolsNotificationListener"
             android:enabled="false"

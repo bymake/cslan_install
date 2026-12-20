@@ -165,7 +165,7 @@ class NearbySession(
 
     /**
      * 接受蓝牙控制通道上的 RFCOMM 子通道请求：调用方已经用 [rfcommServiceUuid] 开好 RFCOMM 监听（不加密），
-     * [rfcommChannel] 是系统分配给它的通道号。应答：状态 0、端口位填通道号，通道、业务号、标签、协议照抄请求，
+     * [rfcommChannel] 是系统分配给它的通道号。应答：状态 0、端口位填通道号，通道、业务号、标签、协议与请求保持一致，
      * 末尾带 16 字节 UUID。手机按通道号直接连过来（不查 SDP）。
      */
     fun acceptRfcommSocket(request: NearbyEvent.SocketRequested, rfcommChannel: Int): List<NearbyAction> {
@@ -196,7 +196,7 @@ class NearbySession(
 
     /**
      * 接受数据通道协商（回资源层命令 2）：车机当组主，[frequencyMhz] 是车机马上要建（或已经开着）的网络的真实频率，
-     * 手机会照抄它去找网。
+     * 手机会按同样的频率寻找网络。
      */
     fun acceptDataChannel(request: NearbyEvent.DataChannelRequested, frequencyMhz: Int): List<NearbyAction> {
         check(!closed) { "控制通道已作废" }

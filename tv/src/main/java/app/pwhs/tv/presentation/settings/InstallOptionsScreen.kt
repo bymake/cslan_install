@@ -1,6 +1,5 @@
 package app.pwhs.tv.presentation.settings
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
@@ -19,14 +18,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Switch
 import app.pwhs.core.data.local.SharedPrefsKeys
 import app.pwhs.core.data.local.dataStore
 import app.pwhs.core.util.RootShell
@@ -37,7 +35,6 @@ import app.pwhs.tv.ui.components.TouchSwitch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -71,7 +68,7 @@ fun InstallOptionsScreen(onBack: () -> Unit) {
                     shape = RoundedCornerShape(12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.ArrowBack, "Back", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
                 }
             } else {
                 AppleButtonSurface(
@@ -81,7 +78,7 @@ fun InstallOptionsScreen(onBack: () -> Unit) {
                     shape = RoundedCornerShape(14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.ArrowBack, "Back", modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }

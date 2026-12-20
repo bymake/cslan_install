@@ -23,9 +23,8 @@ import app.pwhs.tv.mode.AppMode
 import app.pwhs.tv.mode.AppModeStore
 
 /**
- * 第 2 层：前台服务常驻（高级页“后台保活”的载体）。
- * 读取 SharedPreferences 中的 API 地址/登录态，周期性验证会话与设备连接状态，
- * 并注册第 3 层看门狗；进程被杀后 START_STICKY 重建。
+ * 高级页「后台保活」的前台服务。
+ * 周期性读取本地车况并更新通知状态，同时注册看门狗；进程被杀后 START_STICKY 重建。
  */
 class AdvancedKeepAliveService : Service() {
 
@@ -47,7 +46,7 @@ class AdvancedKeepAliveService : Service() {
         }
     }
 
-    /** 发动机转速轮询（1s）：rpm ≥ 400 保持 5s → 按「变量等式」开启主驾座椅加热（EngineHeat.pollOnce）。 */
+    /** 发动机转速轮询（1s）：rpm ≥ 400 保持 5s → 开启主驾座椅加热（[EngineHeat.pollOnce]）。 */
     private val engineTick = object : Runnable {
         override fun run() {
             runCatching { EngineHeat.pollOnce(this@AdvancedKeepAliveService) }
@@ -102,14 +101,9 @@ class AdvancedKeepAliveService : Service() {
     }
 
     /**
-     * 1:1 照 base.apk CarToolsService.ensureWheelMediaKeys：
-     *   开关关掉 → 不注册（并注销已注册的接收器）；
-     *   否则 MediaKeySetup.ensure → NeteasePlayback.ensure → AuxioPlayback.ensure → 动态注册车机媒体键广播接收器。
-     *
-     * 现场修正（"接管开关 关闭后再打开 无效"）：
-     *   - 关闭时真正注销接收器、断开播放器会话探针；
-     *   - 每次开启都先注销再重新注册一份新的接收器，并重置去抖、刷新一次可见窗口，
-     *     保证关→开之后通道是全新的（不依赖旧注册是否还活着）。
+     * 根据「接管媒体键」开关状态应用媒体键通道：
+     *   关闭 → 注销接收器并停止播放器会话探针；
+     *   开启 → 初始化播放器探针、重新注册接收器并刷新可见窗口。
      */
     private fun ensureWheelMediaKeys() {
         if (!AdvancedPrefs.mediaTakeover(this)) {
@@ -133,11 +127,10 @@ class AdvancedKeepAliveService : Service() {
     }
 
     /**
-     * 把方向盘媒体键接收器挂到本服务进程上（照 base 用 ContextCompat.registerReceiver + RECEIVER_EXPORTED）。
+     * 把方向盘媒体键接收器挂到本服务进程。
      *
-     * 车机按键发的是隐式广播，清单(manifest)注册的接收器在后台态会被判 Skipped，
-     * 只有运行时注册才稳定收到；以前只有 Application.onCreate 里注册，
-     * 也就是「用户必须手动打开一次 APP」才生效，车机重启后按键就没反应。
+     * 车机按键发的是隐式广播，清单注册的接收器在后台态会被系统跳过，
+     * 只有运行时注册才能稳定接收，因此必须由保活服务持有一份注册。
      */
     private fun registerWheelReceiver() {
         val receiver = WheelMediaReceiver()
@@ -163,7 +156,6 @@ class AdvancedKeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun syncOnce() {
-        // 全部本地实现：直读车况并落本地，不再调用 webapi / 不再依赖登录态
         val status = runCatching {
             val temp = CarSignals.readOutsideTemperatureSignal(this)
             val tempValue = temp.value
@@ -211,7 +203,7 @@ class AdvancedKeepAliveService : Service() {
                 "高级后台保活",
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "保持与本地功能 API 的连接与配置同步"
+                description = "保持本地车控与车况状态同步"
                 setShowBadge(false)
             }
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)

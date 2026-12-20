@@ -7,13 +7,12 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 
 /**
- * 照 base.apk CabinInput.startLogWatch：监听车机系统日志里的方向盘按键回调
+ * 监听车机系统日志中的方向盘按键回调：
  *   onButtonClick: 188  → 微信键
  *   onButtonClick: 189  → 自定义键（189 映射）
  *
- * 现场车机的方向盘 189 键不一定作为 Android KeyEvent 189 送到无障碍服务，
- * 原车工具 base.apk 除了无障碍/onKeyEvent 外，还会常驻读 logcat 这一行拿到键值，
- * 再映射成 189 调用 onCabinKey。这里补齐同一条通道。
+ * 部分车机的方向盘 189 键不会作为 Android KeyEvent 送到无障碍服务，
+ * 因此保留日志监听作为补充通道。
  *
  * 需要 android.permission.READ_LOGS（调试版可 adb shell pm grant 一次）。
  */
@@ -87,7 +86,7 @@ object CabinLogWatcher {
     private fun handleLine(line: String) {
         // 避免把本应用自己的日志当成车机按键回调（日志里不能带完整标记，否则会自触发）
         if (line.contains("CarTools") || line.contains("CabinLog key=")) return
-        // 与 base.apk CabinInput 一致：先判 188，再判 189
+        // 先判 188，再判 189
         val code = when {
             line.contains(MARKER_WECHAT) -> 188
             line.contains(MARKER_CUSTOM) -> 189

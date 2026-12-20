@@ -6,17 +6,16 @@ import android.content.Intent
 import app.pwhs.tv.mode.AppMode
 import app.pwhs.tv.mode.AppModeStore
 
-/** 开机自启 / 应用更新后：只要高级页开启了后台保活就把前台服务拉起。
- *  1:1 照 base.apk BootReceiver 的 action 集合：
- *    BOOT_COMPLETED / LOCKED_BOOT_COMPLETED / QUICKBOOT_POWERON / MY_PACKAGE_REPLACED
- *  注意：判定用 keepAliveNeeded——「接管媒体键」也算（默认开启），
- *  否则车机重启后没进程注册按键接收器，方向盘切歌会失效（无需手动打开 App）。 */
+/** 开机自启 / 应用更新后：只要车机模式开启了后台保活就把前台服务拉起。
+ *  监听事件：BOOT_COMPLETED / LOCKED_BOOT_COMPLETED / QUICKBOOT_POWERON / MY_PACKAGE_REPLACED。
+ *  判定用 keepAliveNeeded——「接管媒体键」也算（默认开启），
+ *  否则车机重启后没进程注册按键接收器，方向盘切歌会失效。 */
 class AdvancedBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (AppModeStore.saved(context) != AppMode.CAR) return
         val action = intent?.action ?: return
         if (action !in BOOT_ACTIONS) return
-        // 03 自启动：仅在真正的开机事件里启动选定应用，应用升级后不抢前台
+        // 仅在真正的开机事件里启动选定应用，应用升级后不抢前台
         if (action != Intent.ACTION_MY_PACKAGE_REPLACED) {
             runCatching { HiCarBridge.prepareBootEnvironment(context) }
                 .onFailure { android.util.Log.w("CarTools", "开机持久化处理失败：${it.javaClass.simpleName}: ${it.message}") }
@@ -40,7 +39,7 @@ class AdvancedBootReceiver : BroadcastReceiver() {
     }
 }
 
-/** 第 3 层：看门狗广播，每 10 分钟检查一次，服务不在就拉起（照 base 的 WatchdogReceiver）。 */
+/** 看门狗广播，每 10 分钟检查一次，服务不在就拉起。 */
 class AdvancedWatchdogReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (AppModeStore.saved(context) != AppMode.CAR) return

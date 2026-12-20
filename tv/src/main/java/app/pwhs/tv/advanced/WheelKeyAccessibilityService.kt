@@ -3,7 +3,6 @@ package app.pwhs.tv.advanced
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
-import android.content.Intent
 import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
@@ -12,20 +11,16 @@ import app.pwhs.tv.mode.AppMode
 import app.pwhs.tv.mode.AppModeStore
 
 /**
- * 方向盘媒体键的无障碍按键抓取通道（按车控协议实现的做法）。
+ * 方向盘媒体键的无障碍按键抓取通道。
  *
- * 为什么需要它：
- *   车机（Visteon / 腾讯车联）把方向盘上的上/下一曲按键只派给它自己那套应用，
- *   第三方播放器（汽水音乐 com.luna.music）拿不到 KeyEvent，所以按了没反应；
- *   车机广播 com.ts.cockpit.carplay.action.media 只在 CarPlay 场景才发，
- *   普通蓝牙/本地音乐下根本不发。base.apk 就是用 AccessibilityService
- *   的 canRequestFilterKeyEvents 在系统层把按键拦下来，再自己派发给真正在放的播放器。
+ * 车机（Visteon / 腾讯车联）把方向盘上的上/下一曲按键只派给它自己的应用，
+ * 第三方播放器拿不到 KeyEvent；车机广播 com.ts.cockpit.carplay.action.media
+ * 只在 CarPlay 场景发送，普通蓝牙/本地音乐下不发。本服务通过
+ * AccessibilityService 的按键过滤能力在系统层拦截按键，再派发给当前播放器。
  *
- * 现场约束：
- *   - 只读按键、只派发媒体控制命令，不注入系统输入、不改车机任何配置；
+ * 约束：
+ *   - 只读按键、只派发媒体控制命令，不注入系统输入、不改车机配置；
  *   - 需要用户在「设置 → 无障碍」里手动开启一次（无 root 无法自动授予）。
- *
- * 自学习：所有按键都打日志 `按键事件 code=xx action=..`，方便现场标定车机实际键值。
  */
 class WheelKeyAccessibilityService : AccessibilityService() {
 
@@ -35,12 +30,10 @@ class WheelKeyAccessibilityService : AccessibilityService() {
             instance = null
             return
         }
-        // 这段一旦抛异常，系统会认为服务绑定失败并把无障碍开关弹回去（现场"开了保存不了"），
-        // 所以整段包住，绝不让它冒泡。
+        // 任一异常都会导致系统判定绑定失败并关闭无障碍开关，因此整段捕获。
         runCatching {
-            // 1:1 照 base.apk InputWatchService.onServiceConnected：
-            // flags 清 FLAG_REQUEST_TOUCH_EXPLORATION_MODE(4)，再置 0x20(按键过滤) | 0x40(a11y 按钮)；
-            // eventTypes 置 0x20(窗口状态) | 0x400000(窗口变化) | 0x800(窗口内容变化)
+            // flags 清除触摸探索(4)，置按键过滤(0x20)与无障碍按钮(0x40)；
+            // eventTypes 置窗口状态(0x20)、窗口变化(0x400000)、窗口内容变化(0x800)
             val info = serviceInfo ?: AccessibilityServiceInfo()
             info.flags = (info.flags and 4.inv()) or 0x20 or 0x40
             info.eventTypes = info.eventTypes or 0x20 or 0x400000 or 0x800
@@ -56,9 +49,8 @@ class WheelKeyAccessibilityService : AccessibilityService() {
         if (event == null) return
         val pkg = event.packageName?.toString()
         val type = event.eventType
-        // 1:1 照 base.apk InputWatchService.onAccessibilityEvent：
-        //   TYPE_WINDOW_STATE_CHANGED → VisiblePackages.noteTop(pkg) + syncReverse()
-        //   TYPE_WINDOWS_CHANGED(0x400000) → syncReverse()
+        // TYPE_WINDOW_STATE_CHANGED → 记录顶层窗口与播放器并同步可见窗口；
+        // TYPE_WINDOWS_CHANGED → 同步可见窗口。
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             VisiblePackages.noteTop(pkg)
             VisiblePackages.notePlayer(pkg)
@@ -66,7 +58,7 @@ class WheelKeyAccessibilityService : AccessibilityService() {
         } else if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             syncVisibleWindows()
         }
-        // 现场排查用的前台包名日志（与 VisiblePackages 同源）
+        /** 前台包名变化日志。 */
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !pkg.isNullOrEmpty() && pkg != lastTopPackage) {
             Log.i(TAG, "前台窗口变为 $pkg")
             lastTopPackage = pkg
@@ -74,12 +66,8 @@ class WheelKeyAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * 1:1 照 base.apk InputWatchService.syncReverse：遍历 AccessibilityService.windows，
-     * 取 displayId==0 的窗口根节点包名 → VisiblePackages.update(list) → noteTop(...)。
-     *
-     * 现场修正：旧实现 noteTop 取的是列表第一个（常常是 com.android.systemui 状态栏窗口），
-     * 导致"前台是谁"判断失真。这里改为优先取系统标记 isActive 的应用窗口包名，
-     * 取不到才退回列表第一个；同时记住真正的前台播放器（供高级页按钮兜底用）。
+     * 遍历 AccessibilityService.windows，收集 displayId==0 的窗口包名并更新可见集合；
+     * 优先记录系统标记为 active 的应用窗口包名，取不到时保留上一次的顶层包名。
      */
     private fun syncVisibleWindows() {
         val wins = windows.orEmpty()
@@ -98,8 +86,7 @@ class WheelKeyAccessibilityService : AccessibilityService() {
             VisiblePackages.noteTop(active)
             VisiblePackages.notePlayer(active)
         }
-        // active 取不到时保留上一次的 top（旧写法退回列表第一个，常常是 systemui 状态栏，
-        // 会把"前台是谁"冲成 systemui，切前台瞬间尤其明显）
+        // active 取不到时保留上一次的 top，避免被 systemui 状态栏窗口覆盖
     }
 
     override fun onInterrupt() = Unit
@@ -114,12 +101,11 @@ class WheelKeyAccessibilityService : AccessibilityService() {
     private fun handleKey(event: KeyEvent): Boolean {
         if (AppModeStore.saved(this) != AppMode.CAR) return false
         val code = event.keyCode
-        // 现场标定用：先全量记录，再决定要不要拦
+        // 记录所有按键事件，便于排查键值
         Log.i(TAG, "按键事件 code=$code action=${event.action} repeat=${event.repeatCount} " +
             "name=${KeyEvent.keyCodeToString(code)}")
 
-        // 方向盘自定义键 189（KEYCODE_VIDEO_APP_2）：拦截并打开 189 映射里选定的用户 App。
-        // 触发时机照 base.apk InputWatchService：ACTION_UP 时执行，按下/抬起都消费掉。
+        // 方向盘自定义键 189（KEYCODE_VIDEO_APP_2）：ACTION_UP 时打开映射应用，按下与抬起都消费。
         if (code == KEY_CUSTOM_189) {
             if (event.action == KeyEvent.ACTION_UP) {
                 val msg = WheelCustomApp.triggerCustomKey(this, "a11y-key189")
@@ -179,7 +165,7 @@ class WheelKeyAccessibilityService : AccessibilityService() {
         private const val DIRECTION_NEXT = "next"
         private const val DIRECTION_PREVIOUS = "previous"
 
-        /** 车机现场：汽水音乐（com.luna.music）竖屏信息流，切歌靠上/下滑，不吃媒体键。 */
+        /** 汽水音乐（com.luna.music）为竖屏信息流应用，切歌通过上/下滑完成。 */
         const val PKG_LUNA = "com.luna.music"
 
         @Volatile
@@ -196,9 +182,8 @@ class WheelKeyAccessibilityService : AccessibilityService() {
         }
 
         /**
-         * 竖滑切歌（1:1 照 base.apk `InputWatchService$Companion.swipeVertical`）：
-         * midX = 宽 * 0.5，top = 高 * 0.28，bottom = 高 * 0.72，时长 280ms；
-         * next=true 从 bottom 划到 top（上滑），false 反向（下滑）。
+         * 竖滑切歌：midX = 宽 * 0.5，top = 高 * 0.28，bottom = 高 * 0.72，时长 280ms；
+         * next=true 从下往上滑，false 反向。
          */
         fun swipeVertical(next: Boolean): Boolean {
             val service = instance ?: return false
@@ -221,13 +206,7 @@ class WheelKeyAccessibilityService : AccessibilityService() {
             return service.dispatchGesture(gesture, null, null)
         }
 
-        /**
-         * 本 APK 的按键通道是否已在系统里启用。
-         *
-         * 以 AccessibilityManager 的启用列表为准（官方口径，普通应用可读）；
-         * Settings.Secure 只作为兜底，部分车机 ROM 对三方应用读 secure 设置返回空，
-         * 只信 secure 会误判成"没开成功"。
-         */
+        /** 本 APK 的按键通道是否已在系统里启用（AccessibilityManager 启用列表为准，Settings.Secure 作为补充）。 */
         fun isEnabled(ctx: Context): Boolean {
             val target = android.content.ComponentName(ctx, WheelKeyAccessibilityService::class.java)
             runCatching {
@@ -278,54 +257,6 @@ class WheelKeyAccessibilityService : AccessibilityService() {
             }.getOrDefault(false)
             Log.i(TAG, "自动补齐无障碍按键通道：putString=$okString putInt=$okInt")
             return okString || okInt
-        }
-
-        /** 现场诊断：把系统无障碍的真实状态拼成一行文本，便于截图定位"开了保存不了"。 */
-        fun diagnose(ctx: Context): String {
-            val enabledSetting = runCatching {
-                Settings.Secure.getString(
-                    ctx.contentResolver,
-                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                )
-            }.getOrNull()
-            val onOff = runCatching {
-                Settings.Secure.getInt(ctx.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED)
-            }.getOrNull()
-            val am = ctx.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
-            val ours = isEnabled(ctx)
-            val names = runCatching {
-                am?.getEnabledAccessibilityServiceList(
-                    android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK,
-                ).orEmpty().mapNotNull { it.resolveInfo?.serviceInfo?.packageName }.distinct()
-            }.getOrDefault(emptyList())
-            return "无障碍总开关=$onOff · 我方=${if (ours) "已启用" else "未启用"} · " +
-                "系统已启用=[${names.joinToString(",")}] · secure=${enabledSetting ?: "读取失败"}"
-        }
-
-        /** 跳到本服务的无障碍详情页（有些车机只认详情页，列表页切不动）。 */
-        fun openDetailSettings(ctx: Context): Boolean {
-            val comp = android.content.ComponentName(ctx, WheelKeyAccessibilityService::class.java)
-            val ok = runCatching {
-                ctx.startActivity(
-                    Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
-                        .setData(android.net.Uri.parse("package:${ctx.packageName}"))
-                        .putExtra("android.intent.extra.COMPONENT_NAME", comp.flattenToString())
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-                true
-            }.getOrDefault(false)
-            if (!ok) openSettings(ctx)
-            return ok
-        }
-
-        /** 跳到系统无障碍设置页，让用户手动打开本服务。 */
-        fun openSettings(ctx: Context) {
-            runCatching {
-                ctx.startActivity(
-                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            }.onFailure { Log.w(TAG, "打开无障碍设置失败：${it.message}") }
         }
     }
 }

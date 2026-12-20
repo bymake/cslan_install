@@ -1,29 +1,15 @@
 # Modifications / 修改说明
 
-This repository is a modified version of
+This repository is based on
 [pass-with-high-score/universal-installer](https://github.com/pass-with-high-score/universal-installer)
 (tag `v1.14.0`, commit `f965681c7b589c28b4f0e3257d1edb63946fd21a`), licensed under **GPL-3.0-only**.
-本仓库基于上游 v1.14.0 修改，继续以 **GPL-3.0-only** 许可发布，完整许可证见 `LICENSE`。
+本仓库在此基础上修改，继续以 **GPL-3.0-only** 许可发布，完整许可证见 `LICENSE`。
 
-## Changes since v1.14.0 / 本次修改内容
+## Changes / 当前改动
 
-- **1.14.1**
-  - Advanced page: unified Apple-style button/switch visuals, equal-width controls, compact 46dp header with
-    page exit action, hidden detail panels until selection in manage page.
-  - Added built-in cartools module: own `cartools` SharedPreferences, local media key dispatch (AudioManager),
-    local 188/189 key injection with debounce, and local device status reporting.
-  - Added cloud WebAPI (`webapi/`): authentication, feature permissions, cloud configuration for features
-    6/7/9, outside-temperature link, app version check/update download; control endpoints return action
-    descriptors executed locally by the APK (no ADB on server).
-  - Added server-side login switch (`login_required` / `/api/auth/policy`): when off, the advanced page skips
-    login UI and opens directly into the feature area.
-- TV app (`:tv` module): adaptive multi-resolution UI — keeps the original 10-foot side-rail layout when
-  window width >= 720dp, and switches to a compact layout (bottom navigation pill, stacked panels,
-  fluid widths) for portrait / narrow screens.
-- Launcher entry: added `CATEGORY_LAUNCHER` (alongside `LEANBACK_LAUNCHER`) and made the leanback
-  feature optional so the TV build also shows up and runs on phones / tablets / emulators.
-- Branding & localization (as previously patched into the released APK):
-  app name "通用安装", custom orange download-arrow launcher icon / in-app logo / TV banner,
-  TV wording changed to "设备" across all languages, Chinese `upload_page.html` and `/upload` response.
-- Settings -> Project card: removed the QR code / scan hint and replaced with QQ contact text.
-- Build wrapper uses a Gradle distribution mirror for users in mainland China.
+- **单 APK 三模式**：首次启动由用户显式选择电视版（TV）/ 手机版（PHONE）/ 车机版（CAR），设置页可切换；布局与功能只随模式变化，不按分辨率或旋转自动切换。`AppModeController` 负责按模式启用/回收车机组件。
+- **统一 UI**：三模式共用 Apple 风格按钮与滑动开关，统一页头高度、输入栏与按钮等宽布局；紧凑竖屏与电视横屏各自保持独立页面结构。
+- **车机高级模块（仅 CAR 模式）**：高级页全部功能本机执行，包括方向盘媒体键派发、188/189 按键映射、自启动、座椅加热联动、车况读取、后台保活、无障碍与通知使用权通道、内置 HiCar（OpenHC）。
+- **版本检查**：保留可选 `webapi/` 的 `/api/app/version` 与更新包下载链路；App 读取自身版本号，读取失败时使用 `BuildConfig` 兜底。`webapi/` 继续保留，其余接口兼容保留但当前 App 不再调用。
+- **品牌与本地化**：应用名「通用安装」、橙色下载箭头图标与 TV banner、中文上传页面与响应、设置页项目联系方式文案。
+- **构建**：Gradle wrapper 使用适配国内网络的发行源；`:app` / `:updater` / `:wearos` 等独立模块源码保留在仓库中，主产物由 `:tv:assembleRelease` 生成。

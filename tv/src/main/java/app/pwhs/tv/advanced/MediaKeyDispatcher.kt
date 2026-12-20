@@ -8,34 +8,23 @@ import android.media.AudioManager
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 
 /**
- * 方向盘媒体键派发器 —— 按车控协议实现：
- * `automation.WheelMediaKeys.dispatch(Context, Int)` 复刻。
+ * 方向盘媒体键派发器。
  *
- * 入口（车机广播）：com.ts.cockpit.carplay.action.media + extra carplay_media_type
+ * 车机广播入口：com.ts.cockpit.carplay.action.media + extra carplay_media_type
  *   3 = 下一首 → KEYCODE_MEDIA_NEXT(87)
  *   4 = 上一首 → KEYCODE_MEDIA_PREVIOUS(88)
  *
- * dispatch 分支顺序（与 base 字节码逐条对应）：
- *   0. keyCode(type) == null → false
- *   1. MediaKeySetup.ensure(ctx)
- *   2. playing = isNeteasePlaying(ctx)；foreground = isNeteaseForeground(ctx)；useNetease = playing || foreground
- *   3. top = topPackage(ctx)（VisiblePackages.top() ?: ActivityManager.getRunningTasks(1)）
- *   4. useNetease → 发 hozon.intent.action.SWC_MEDIA_KEY，显式点名
- *      com.netease.cloudmusic.iot.mediacenter.MediaButtonEventReceiver，extra KeyEvent.keyCode=code，return true
- *   5. 抖音（top==抖音 或 VisiblePackages 含抖音）→ InputWatchService.swipeVertical(type==3)，成功 return true
- *      （现场加的那条：汽水音乐 com.luna.music 前台同样竖滑，位置放在抖音前，逻辑相同）
- *   6. AuxioPlayback.ensure(ctx)；isControllable() 且（top==Auxio 或 可见）→
- *      AudioManager.dispatchMediaKeyEvent(KeyEvent(0,code)) + KeyEvent(1,code)，return true
- *   7. AuxioPlayback.skip(type) 成功 → return true
- *   8. 兜底：对 org.oxycblt.auxio.debug / org.oxycblt.auxio.playback.service.MediaButtonReceiver
- *      发显式 ACTION_MEDIA_BUTTON 广播，KeyEvent(action,code) action=0 与 1 各一次，return true
+ * 派发顺序：
+ *   1. 网易云 IoT 在播或在前台 → 发送 SWC_MEDIA_KEY 广播给其接收器
+ *   2. 汽水音乐 / 抖音在前台 → 无障碍竖滑切换
+ *   3. Auxio 可控 → AudioManager 派发媒体键；否则走其媒体会话
+ *   4. 后台播放器 → 直连活动或缓存的 MediaController；再退回系统媒体键
+ *   5. Auxio 兜底 → 显式发送 ACTION_MEDIA_BUTTON 广播
  */
 object MediaKeyDispatcher {
 
@@ -48,15 +37,12 @@ object MediaKeyDispatcher {
     @Volatile
     private var lastDispatchAt: Long = 0L
 
-    // ---- 后台播放切歌（1.15.24）：不拉起任何 Activity、不切前台 ----
-    // 旧版在「后台无会话」时会 startActivity 把汽水音乐/抖音拉到前台再竖滑 → 用户明确不要切前台。
-    // 现改为完全按 base.apk 的『不启动 Activity』思路：
-    //   1. 直连活动媒体会话（getActiveSessions → MediaController.skipToNext/skipToPrevious）
-    //   2. 直连之前抓到并缓存的 MediaController（抖音按 HOME 后会话掉出活动列表，但 binder 还活着）
-    //   3. base.apk Auxio 分支同款：AudioManager.dispatchMediaKeyEvent(ACTION_DOWN/UP)
-    //      由系统 AudioService 路由给当前媒体键会话（后台在播的播放器），不会改变前台窗口。
+    // ---- 后台播放切歌：不拉起任何 Activity、不切换前台 ----
+    //   1. 直连活动媒体会话（MediaController.skipToNext/skipToPrevious）
+    //   2. 直连缓存的 MediaController（按 HOME 后会话可能离开活动列表，但 binder 仍存活）
+    //   3. 通过 AudioManager.dispatchMediaKeyEvent(DOWN/UP) 交给系统媒体键会话
     private val SESSION_LOCK = Any()
-    /** 抓到过的 MediaController（按包名缓存最后一次的活动会话控制器），后台兜底用。 */
+    /** 最近抓到的 MediaController 缓存（按包名），供后台切歌使用。 */
     private val controllerCache = HashMap<String, MediaController>()
 
     // ---- 车机广播入口常量 ----
@@ -68,7 +54,7 @@ object MediaKeyDispatcher {
     const val ACTION_CARPLAY_SIRIKEY = "com.ts.cockpit.carplay.action.sirikey"
     const val EXTRA_CARPLAY_SIRIKEY_TYPE = "carplay_sirikey_type"
 
-    // ---- WheelMediaKeys 常量（1:1） ----
+    // ---- 车机与开放平台协议常量 ----
     const val ACTION_SWC_MEDIA_KEY = "hozon.intent.action.SWC_MEDIA_KEY"
     const val PKG_NETEASE_IOT = "com.netease.cloudmusic.iot"
     const val NETEASE_RECEIVER = "com.netease.cloudmusic.iot.mediacenter.MediaButtonEventReceiver"
@@ -95,7 +81,7 @@ object MediaKeyDispatcher {
         else -> throw IllegalArgumentException("未知的媒体方向参数：$direction")
     }
 
-    /** base: keyCode(type) —— 3→87、4→88，其它 null。 */
+    /** 媒体类型映射：3→下一首(87)、4→上一首(88)，其它返回 null。 */
     private fun keyCode(type: Int): Int? = when (type) {
         MEDIA_TYPE_NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
         MEDIA_TYPE_PREVIOUS -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
@@ -103,7 +89,7 @@ object MediaKeyDispatcher {
     }
 
     // ======================================================================
-    // 对外 API（接收器 / 高级页按钮 / WebAPI 用，参数仍是 next|previous）
+    // 对外 API（接收器 / 高级页按钮使用，参数为 next|previous）
     // ======================================================================
 
     /**
@@ -126,9 +112,8 @@ object MediaKeyDispatcher {
             Log.w(TAG, "媒体键派发异常：${err.message}")
             "派发失败：${err.message}"
         }
-        // 派发完成后再刷新一次时间戳：兜底通道"拉起前台 + 竖滑"要 2~3 秒，期间排队在同进程主线程上的
-        // 第二个接收器（清单接收器 + 无障碍动态接收器各收一次）会在本次返回后才执行，若不刷新会被
-        // 误当成新按键再滑一次（跳两首）。
+        // 派发完成后再刷新时间戳：同一次按键会被静态与动态接收器各收到一次，
+        // 第二个接收器在本次返回后才执行，刷新时间戳避免被当成新按键重复切歌。
         synchronized(DEBOUNCE_LOCK) {
             lastDispatchAt = SystemClock.elapsedRealtime()
         }
@@ -150,8 +135,7 @@ object MediaKeyDispatcher {
     }
 
     /**
-     * 高级页「上一首 / 下一首」按钮专用（用户手动点的测试按钮）。
-     * 1.15.24 起与方向盘广播走完全同一套通道，不再拉起播放器到前台。
+     * 高级页「上一首 / 下一首」按钮使用，与方向盘广播共用派发通道，不拉起播放器。
      */
     fun dispatchFromUi(context: Context, direction: String): String {
         val app = context.applicationContext
@@ -160,7 +144,7 @@ object MediaKeyDispatcher {
     }
 
     // ======================================================================
-    // 1:1 复刻 WheelMediaKeys.dispatch(Context, Int)（返回 handled + 通道说明）
+    // 媒体键派发实现（返回 handled + 通道说明）
     // ======================================================================
 
     private fun dispatchTypeChecked(context: Context, type: Int): Pair<Boolean, String> {
@@ -184,7 +168,7 @@ object MediaKeyDispatcher {
             return true to "网易云 IoT SWC 广播"
         }
 
-        // 2) 汽水音乐前台（竖屏信息流）：车机现场实测它不吃媒体键，照 base 对抖音的竖滑处理
+        // 2) 汽水音乐前台（竖屏信息流）：不响应媒体键，使用竖滑切歌
         if (isForegroundPlayer(context, top, PKG_LUNA)) {
             val next = type == MEDIA_TYPE_NEXT
             val swiped = WheelKeyAccessibilityService.swipeVertical(next)
@@ -227,12 +211,11 @@ object MediaKeyDispatcher {
         //        但 App 进程还在后台放音、binder 会话还活着，直接用之前缓存的 controller 切歌
         skipViaCachedSession(type)?.let { return true to it }
 
-        //    6c. 抄 base.apk Auxio 分支的写法：AudioManager.dispatchMediaKeyEvent(DOWN/UP)，
-        //        由系统 AudioService 按「媒体键会话」路由给后台正在放歌的播放器，
-        //        不 startActivity、不改变当前前台窗口。
+        //    6c. 通过系统媒体键会话派发，由 AudioService 路由给后台正在播放的播放器，
+        //        不启动 Activity、不改变当前前台窗口。
         dispatchSystemMediaKey(context, code)?.let { return true to it }
 
-        // 7) 兜底：显式点名 Auxio 的 MediaButtonReceiver 发 ACTION_MEDIA_BUTTON，DOWN(0)/UP(1) 各一次
+        // 7) 兜底：显式点名 Auxio 的 MediaButtonReceiver 发送 ACTION_MEDIA_BUTTON，DOWN(0)/UP(1) 各一次
         for (action in intArrayOf(0, 1)) {
             runCatching {
                 context.sendBroadcast(
@@ -246,7 +229,7 @@ object MediaKeyDispatcher {
         return handled to if (handled) "MEDIA_BUTTON 兜底" else "未找到可用通道（前台=$top）"
     }
 
-    // ---- WheelMediaKeys 的辅助方法（1:1） ----
+    // ---- 辅助方法 ----
 
     /** 活动媒体会话的白名单优先级（车机常见播放器；不在表里的在播会话排在最后也会被尝试）。 */
     private val SESSION_PRIORITY = listOf(
@@ -302,7 +285,7 @@ object MediaKeyDispatcher {
 
     private fun skipWithController(controller: MediaController, type: Int, from: String): String? {
         val pkg = controller.packageName ?: return null
-        val controls = controller.transportControls ?: return null
+        val controls = controller.transportControls
         val next = type == MEDIA_TYPE_NEXT
         val ok = runCatching {
             if (next) controls.skipToNext() else controls.skipToPrevious()
@@ -314,9 +297,7 @@ object MediaKeyDispatcher {
 
     /**
      * 6a. 直连活动媒体会话切歌（后台播放也可用，不拉起前台）。
-     * 放宽状态过滤（1.15.24）：原来只认 state=3/6，实测部分播放器后台时上报 PAUSED/CONNECTING/NONE，
-     * 导致掉到「拉起前台」分支；现在白名单包名 + 可控状态都尝试，在播的排最前。
-     * 同时会把 controller 缓存下来供 6b 用。
+     * 白名单包名 + 可控状态都尝试，正在播放的排在前面，同时缓存 controller 供 6b 使用。
      */
     private fun skipViaActiveSession(context: Context, type: Int): String? {
         val controllers = activeSessionControllers(context)
@@ -354,9 +335,9 @@ object MediaKeyDispatcher {
     }
 
     /**
-     * 6c. base.apk 同款：AudioManager.dispatchMediaKeyEvent(DOWN/UP)。
-     * 系统 AudioService 会把它派给当前「媒体键会话」（后台在播的播放器），不启动任何 Activity、不切前台。
-     * 仅在有后台播放迹象时使用，避免没放歌时把系统默认播放器唤起来。
+     * 6c. 通过 AudioManager 派发媒体键（DOWN/UP）。
+     * 系统 AudioService 会交给当前媒体键会话，不启动 Activity、不切换前台。
+     * 仅在有后台播放迹象时使用，避免没放歌时把系统默认播放器唤起。
      */
     private fun dispatchSystemMediaKey(context: Context, code: Int): String? {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
@@ -384,22 +365,14 @@ object MediaKeyDispatcher {
     private const val RECENT_FOREGROUND_MS = 5000L
 
     /**
-     * 目标播放器是否真的在最前台。
-     * top 已知时以 top 为准（避免"可见集合里有、但其实不在前台"时把竖滑手势滑到别的 App 上）；
-     * top 未知/是状态栏（systemui）时退回可见集合判断（base 原逻辑）+ 最近 5 秒的前台记忆。
+     * 目标播放器是否在最前台。
+     * top 已知时以 top 为准；top 未知或为状态栏时，结合可见集合与最近 5 秒的前台记录判断。
      */
     private fun isForegroundPlayer(context: Context, top: String?, pkg: String): Boolean = when {
         top == pkg -> true
         top.isNullOrEmpty() || top == PKG_SYSTEMUI ->
             VisiblePackages.contains(pkg) || VisiblePackages.recentlyTop(pkg, RECENT_FOREGROUND_MS)
         else -> false
-    }
-
-    private fun playerName(pkg: String): String = when (pkg) {
-        PKG_LUNA -> "汽水音乐"
-        PKG_DOUYIN -> "抖音"
-        PKG_NETEASE_IOT -> "网易云"
-        else -> pkg
     }
 
     private fun isForeground(context: Context, packageName: String): Boolean =
@@ -422,6 +395,7 @@ object MediaKeyDispatcher {
             .putExtra(NETEASE_KEY_EXTRA, code)
     }
 
+    @Suppress("DEPRECATION")
     private fun topPackage(context: Context): String? {
         VisiblePackages.top()?.let { return it }
         return runCatching {

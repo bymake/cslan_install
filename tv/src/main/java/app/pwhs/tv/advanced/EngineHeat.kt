@@ -12,23 +12,23 @@ import android.os.SystemClock
 import android.util.Log
 
 /**
- * 发动机转速 + 座椅加热联动执行（照 base.apk `EngineHeat` / `VehicleCameraConfig`）。
+ * 发动机转速读取与座椅加热联动。
  *
- * 转速（不走 Visteon SDK，直接打 car_service 的 shell 通道）：
- *  1. 反射 `android.os.ServiceManager.getService("car_service")` 拿 IBinder
- *  2. shellGetProperty(0x2141a002)：造 3 组 pipe，transact(SHELL_COMMAND_TRANSACTION = 0x5F434D44)
+ * 转速通过 car_service 的 shell 通道读取：
+ *  1. 反射 android.os.ServiceManager.getService("car_service") 获取 IBinder
+ *  2. shellGetProperty(0x2141a002)：创建 3 组 pipe，transact(SHELL_COMMAND_TRANSACTION = 0x5F434D44)
  *       writeFileDescriptor(in) ×1、out ×1、err ×1
  *       writeStringArray(["get-property-value", "2141a002", "0"])
  *       writeStrongBinder(null)（ShellCallback 为空）+ ResultReceiver
- *     然后从 out/err 的 pipe 读全部输出文本
- *  3. parseInt32(text)：正则 `int32Values:\s*\[([^\]]*)]` → 按逗号切 → 逐个 parseInt
- *  4. 取 a[12]（该属性 25 个 int = 5 槽 × 5 字段：id[0..4] position[5..9] digitalData[10..14] dynData[15..19] unit[20..24]，
- *     12 = 10 + 2 → 第 3 槽 digitalData = 转速 rpm）
+ *     从 out/err 的 pipe 读取全部输出文本
+ *  3. parseInt32(text)：正则 `int32Values:\s*\[([^\]]*)]` → 按逗号切分 → 解析整数
+ *  4. 取 a[12]（该属性 25 个 int = 5 槽 × 5 字段：id[0..4] position[5..9] digitalData[10..14]
+ *     dynData[15..19] unit[20..24]，12 = 10 + 2 → 第 3 槽 digitalData = 转速 rpm）
  *
- * 联动规则（照 base.apk EngineHeat.watchLoop）：
- *  轮询 1000ms 读一次 rpm；高级页滑动开关开启时：
- *  rpm ≥ 400 且持续 5s → SeatHeat.setDisplay(engineHeatLevel)（1/2/3 档，走车机座椅加热开关）
- *  滑动开关关闭 → 不执行；转速掉回 < 400（熄火/断电）才允许下一次性通电周期再触发。
+ * 联动规则：
+ *  每 1000ms 读取一次 rpm；高级页开关开启时：
+ *  rpm ≥ 400 且持续 5s → SeatHeat.setDisplay(engineHeatLevel)（1/2/3 档）
+ *  开关关闭不执行；转速掉回 < 400（熄火/断电）后允许下一轮通电周期再次触发。
  */
 object EngineHeat {
 
@@ -69,7 +69,7 @@ object EngineHeat {
         try {
             // stdin 立刻 EOF（该命令不读 stdin）
             runCatching { inPipe[1].close() }
-            // 照 base.apk transactShell：直接写 3 个 fd（不写 interfaceToken）
+            // 直接写入 3 个 fd（不写 interfaceToken）
             try {
                 data.writeFileDescriptor(inPipe[0].fileDescriptor)
                 data.writeFileDescriptor(outPipe[1].fileDescriptor)
@@ -85,8 +85,8 @@ object EngineHeat {
                 runCatching { reply.readException() }
                     .onFailure { Log.w(TAG, "car_service shell reply 异常：${it.javaClass.simpleName}: ${it.message}") }
             } finally {
-                // 关键：Parcel 会 dup 写入的 fd，必须先回收 data/reply 释放写端，
-                // 否则后面读 stdout pipe 永远等不到 EOF（base.apk 在 transactShell 返回前就 recycle）。
+                // Parcel 会 dup 写入的 fd，必须先回收 data/reply 释放写端，
+                // 否则读取 stdout pipe 永远等不到 EOF。
                 reply.recycle()
                 data.recycle()
             }

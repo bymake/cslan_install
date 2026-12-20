@@ -12,18 +12,15 @@ import android.util.Log
 /**
  * Visteon 车辆服务 · 空调 / 座椅加热通道（IHvacBinder）。
  *
- * 反编译依据（VehicleService.apk → IHvacBinder$Stub$Proxy + 车控协议 VehicleCabin）：
+ * 调用流程：
  *  1. bindService → `com.visteon.vehicle.service/.VehicleService`（exported，无权限）
  *  2. 对 IBinderPool 调 transact(1)：writeInterfaceToken("com.visteon.vehicle.sdk.IBinderPool") + writeInt(1)
  *     → 得到 IHvacBinder（BinderCode：HVAC=1；12 是 IVehicleInfoBinder）
  *  3. tx 26 setSeatHeatVentLevel：writeInterfaceToken(D_HVAC)
  *        → writeString(pkg) → writeInt(zone) → writeInt(level) → transact(26)
- *        → reply.readException() → reply.readInt()（0 = 成功）
- *     Parcel 顺序是 zone 在前、level 在后（与 Visteon SDK 原签名 setSeatHeatVentLevel(String pkg, int zone, int level) 一致）
- *  4. tx 27 getSeatHeatVentLevel：writeInterfaceToken(D_HVAC)
- *        → writeString(pkg) → writeInt(zone) → transact(27)
- *        → reply.readException() → reply.readInt() = 线值（异常后第 1 个 int）
- *  线值换算：写 1=关、2=1档、3=2档、4=3档 → wireOf(display 0..3) = display + 1；displayOf(wire) = (wire - 1).coerceIn(0, 3)
+ *        → reply.readException() → reply.readInt()（0 / 2000 = 成功）
+ *     Parcel 顺序为 zone 在前、level 在后
+ *  线值换算：写 1=关、2=1档、3=2档、4=3档 → wireOf(display 0..3) = display + 1
  */
 object VisteonHvac {
 
@@ -39,9 +36,8 @@ object VisteonHvac {
     private const val TX_POOL_QUERY = 1
     private const val CODE_HVAC = 1
     private const val TX_SET_SEAT_HEAT_VENT_LEVEL = 26
-    private const val TX_GET_SEAT_HEAT_VENT_LEVEL = 27
 
-    /** ensure() 等绑定的最长时间（base.apk 常量 op_16 = 500ms）。 */
+    /** ensure() 等待服务绑定的最长时间。 */
     private const val WAIT_MS = 500L
     /** 绑定挂死时的重绑冷却。 */
     private const val REBIND_COOLDOWN_MS = 5000L
@@ -113,7 +109,7 @@ object VisteonHvac {
         }
     }
 
-    /** base 的 ensure()：已有活着的 IHvacBinder 直接用；否则 bindLocked 并最多等 500ms。 */
+    /** 已有可用的 IHvacBinder 则直接复用；否则绑定服务并最多等待 500ms。 */
     private fun ensure(context: Context): IBinder? {
         hvac?.let { if (it.isBinderAlive) return it }
         synchronized(lock) {
@@ -173,70 +169,18 @@ object VisteonHvac {
             data.recycle()
         }
     }
-
-    /** tx 27 getSeatHeatVentLevel：readException 之后第 1 个 int = 线值。读不到返回 null。 */
-    fun getSeatHeatVentLevel(context: Context, zone: Int = 0): Int? {
-        val binder = ensure(context) ?: return null
-        val data = Parcel.obtain()
-        val reply = Parcel.obtain()
-        return try {
-            data.writeInterfaceToken(D_HVAC)
-            data.writeString(context.packageName)
-            data.writeInt(zone)
-            val ok = binder.transact(TX_GET_SEAT_HEAT_VENT_LEVEL, data, reply, 0)
-            if (!ok) {
-                Log.w(TAG, "getSeatHeatVentLevel(zone=$zone) transact 返回 false")
-                return null
-            }
-            reply.readException()
-            val wire = reply.readInt()
-            Log.i(TAG, "getSeatHeatVentLevel(zone=$zone) -> wire=$wire（${SeatHeat.labelOf(SeatHeat.displayOf(wire))}）")
-            wire
-        } catch (t: Throwable) {
-            Log.w(TAG, "getSeatHeatVentLevel 失败：${t.javaClass.simpleName}: ${t.message}")
-            null
-        } finally {
-            reply.recycle()
-            data.recycle()
-        }
-    }
 }
 
 /**
- * 座椅加热挡位换算 + 手动循环（1:1 照 base.apk `SeatHeat`）。
+ * 座椅加热挡位换算与循环切换。
  *   display：0=关、1=1档、2=2档、3=3档
  *   wire   ：1=关、2=1档、3=2档、4=3档（= display + 1）
  */
 object SeatHeat {
 
-    private const val TAG = "CarTools"
-
     fun wireOf(display: Int): Int = display.coerceIn(0, 3) + 1
-
-    fun displayOf(wire: Int): Int = if (wire <= 1) 0 else (wire - 1).coerceIn(0, 3)
-
-    fun labelOf(display: Int): String =
-        if (display <= 0) "座椅加热 关" else "座椅加热 ${display.coerceIn(1, 3)}档"
-
-    /** 读当前主驾档位（显示值 0..3）；读不到返回 null。 */
-    fun readDisplay(context: Context, zone: Int = 0): Int? =
-        VisteonHvac.getSeatHeatVentLevel(context, zone)?.let { displayOf(it) }
 
     /** 设置主驾挡位（显示值 0..3）→ 换算成线值 1..4 写入。 */
     fun setDisplay(context: Context, display: Int, zone: Int = 0): Boolean =
         VisteonHvac.setSeatHeatVentLevel(context, wireOf(display), zone)
-
-    /**
-     * base 的 cycle()：读当前档 → (display + 1) % 4 → 写回，返回 Toast 文案
-     * （0 显示“座椅加热 关”，1~3 显示“座椅加热 N档”）。
-     */
-    fun cycle(context: Context, zone: Int = 0): String {
-        val curWire = VisteonHvac.getSeatHeatVentLevel(context, zone)
-            ?: return "座椅加热档位读取失败（Visteon 服务未连接）"
-        val curDisplay = displayOf(curWire)
-        val nextDisplay = (curDisplay + 1) % 4
-        val ok = VisteonHvac.setSeatHeatVentLevel(context, wireOf(nextDisplay), zone)
-        Log.i(TAG, "座椅加热档位循环：$curDisplay -> $nextDisplay（wire=${wireOf(nextDisplay)}）ok=$ok")
-        return if (ok) labelOf(nextDisplay) else "座椅加热档位设置失败"
-    }
 }

@@ -60,12 +60,6 @@ object WheelCustomApp {
         }
     }
 
-    fun selectedLabel(context: Context): String {
-        val saved = AdvancedPrefs.customAppLabel(context).trim()
-        if (saved.isNotBlank()) return saved
-        return labelForPackage(context, selectedPackage(context))
-    }
-
     fun launchPackage(context: Context, packageName: String): Boolean = runCatching {
         val app = context.applicationContext
         val launch = app.packageManager.getLaunchIntentForPackage(packageName)
@@ -77,7 +71,7 @@ object WheelCustomApp {
         Log.w(TAG, "打开应用 $packageName 失败：${it.javaClass.simpleName}: ${it.message}")
     }.getOrDefault(false)
 
-    /** 188 微信键：本地直接打开微信（不再走 webapi / root input keyevent）。 */
+    /** 188 微信键：直接打开微信。 */
     fun triggerWeChatKey(context: Context, source: String): String {
         val app = context.applicationContext
         val pm = app.packageManager
@@ -102,7 +96,7 @@ object WheelCustomApp {
         return msg
     }
 
-    /** 03 自启动：按已保存的多行自启动项，开机时打开所有开关为开的选定应用。 */
+    /** 自启动：按已保存的多行配置，开机时打开所有启用项对应的应用。 */
     fun triggerAutoStart(context: Context, source: String): String {
         val app = context.applicationContext
         val rules = AdvancedPrefs.autoStartRules(app).filter { it.enabled && it.packageName.isNotBlank() }

@@ -92,7 +92,7 @@ enum class DataChannelRefusal(val code: Int) {
  * ```
  *
  * 数据通道 3 = WiFi。角色是发送方自己的角色（1 = 组主，2 = 组成员），是裸字节，不是 EA；频率是 EA。
- * 结果 1 = 成功，255 = 没有可用数据通道，其他 = 对端忙。手机照抄车机应答里的频率去找网。
+ * 结果 1 = 成功，255 = 没有可用数据通道，其他 = 对端忙。手机使用与车机应答相同的频率寻找网络。
  */
 internal object DataChannelMessages {
     const val CMD_REQUEST = 1

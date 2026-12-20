@@ -1,13 +1,12 @@
 package app.pwhs.tv.advanced
 
 /**
- * 当前可见窗口的包名集合 + 顶层包名（按车控协议实现：
- * `access.VisiblePackages` 复刻）。
+ * 当前可见窗口的包名集合与顶层包名。
  *
- * 车控协议用它判断"网易云/抖音/Auxio 是不是在前台"：
- *  - `update(next)`：无障碍服务每次窗口变化时，把当前所有可见窗口的包名刷进来；
- *  - `noteTop(pkg)`：TYPE_WINDOW_STATE_CHANGED 事件里的包名 / 窗口列表第一个包名；
- *  - `contains(pkg)`：在可见集合里 **或** 等于顶层包名；
+ * 用于判断播放器是否在前台：
+ *  - `update(next)`：无障碍服务在窗口变化时刷新全部可见窗口包名；
+ *  - `noteTop(pkg)`：记录窗口状态变化事件或活动应用窗口的包名；
+ *  - `contains(pkg)`：在可见集合中或等于顶层包名；
  *  - `top()`：顶层包名。
  */
 object VisiblePackages {
@@ -18,7 +17,7 @@ object VisiblePackages {
     @Volatile
     private var topPackage: String? = null
 
-    /** 最近一次真正在前台的受支持播放器（汽水音乐 / 抖音 / 网易云），供高级页按钮兜底拉起用。 */
+    /** 最近一次在前台的受支持播放器（汽水音乐 / 抖音 / 网易云），供后台媒体键派发判断使用。 */
     @Volatile
     private var lastPlayerPackage: String? = null
 

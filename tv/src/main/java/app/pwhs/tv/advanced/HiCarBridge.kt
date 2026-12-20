@@ -14,13 +14,12 @@ import io.github.gcbond.openhc.input.MediaKeys
 import io.github.gcbond.openhc.wireless.WirelessService
 
 /**
- * 华为 HiCar（内置 GGBondLab/OpenHC）总开关与车机按键桥接。
+ * 华为 HiCar（内置 OpenHC）总开关与车机按键桥接。
  *
- * OpenHC 原版只在比亚迪车机上适配了方向盘按键；本车机的按键由我们自己的
- * WheelKeyAccessibilityService / WheelMediaReceiver 拿到，所以这里把车机按键转成
- * 标准 KeyEvent 交给 OpenHC 的 MediaKeys.onWindowKey：
+ * 车机方向盘的按键由 WheelKeyAccessibilityService / WheelMediaReceiver 捕获，
+ * 这里把车机按键转成标准 KeyEvent 交给 OpenHC 的 MediaKeys.onWindowKey：
  *   - HiCar 已连接且手机协商好回控按键时，MediaKeys 返回 true，按键转给 HiCar 手机；
- *   - 未开启 HiCar / 尚未连接 / OpenHC 不吃这个键时，返回 false，继续走我们本地 MediaKeyDispatcher。
+ *   - 未开启 HiCar / 尚未连接 / OpenHC 不处理该键时返回 false，继续走本地 MediaKeyDispatcher。
  */
 object HiCarBridge {
     private const val TAG = "CarTools"
@@ -41,33 +40,12 @@ object HiCarBridge {
 
     fun isEnabled(context: Context): Boolean = AdvancedPrefs.hiCarEnabled(context)
 
-    /** 有线排障：把当前 USB 主机上枚举到的设备打到 logcat（tag=CarTools）。 */
-    fun logUsbDevices(context: Context, reason: String) {
-        runCatching {
-            val usb = context.getSystemService(Context.USB_SERVICE) as? android.hardware.usb.UsbManager ?: return
-            val list = usb.deviceList.values.toList()
-            if (list.isEmpty()) {
-                Log.i(TAG, "USB[$reason] 当前没有 USB 从设备")
-                return
-            }
-            for (d in list) {
-                Log.i(
-                    TAG,
-                    "USB[$reason] ${d.deviceName} " +
-                        io.github.gcbond.openhc.platform.usb.UsbDescriber.summary(d) +
-                        " mode=${io.github.gcbond.openhc.platform.usb.UsbDescriber.phoneMode(d)}",
-                )
-            }
-        }.onFailure { Log.w(TAG, "USB[$reason] 枚举失败：${it.javaClass.simpleName}: ${it.message}") }
-    }
-
     fun isMediaKeyCode(keyCode: Int): Boolean = keyCode in MEDIA_KEY_CODES
 
     /**
-     * 本车机 CarPlay/手机互联 USB 口对应 a600000.dwc3，默认 mode=usb 是 peripheral（从设备）。
-     * OpenHC 有线 HiCar 需要车机做 USB 主机，所以通过车厂工程属性把 a600000 切到 host：
+     * 本车机 CarPlay/手机互联 USB 口对应 a600000.dwc3，默认 mode=usb 为从设备。
+     * 有线 HiCar 需要车机作为 USB 主机，通过车厂工程属性把 a600000 切到 host：
      *   persist.vendor.usb.carplay.switch.mode=host 会触发 init 的 setmode_host 服务。
-     * 实测切换后 a600000 出现 xhci-hcd.0.auto（usb2/usb5），且不影响 IPv6 无线 adb。
      */
     fun applyUsbHostMode() {
         runCatching {
@@ -75,7 +53,7 @@ object HiCarBridge {
         }.onFailure { Log.w(TAG, "切换 USB 主机模式失败：${it.javaClass.simpleName}: ${it.message}") }
     }
 
-    /** 关闭 HiCar 时把车机 Type-C 口切回默认从设备模式（恢复 USB adb/原车 USB 模式）。 */
+    /** 关闭 HiCar 时把车机 Type-C 口切回默认从设备模式（恢复 USB adb / 原车 USB 模式）。 */
     fun restoreUsbDeviceMode() {
         runCatching {
             execShell("setprop persist.vendor.usb.carplay.switch.mode usb")
@@ -83,10 +61,9 @@ object HiCarBridge {
     }
 
     /**
-     * 开机广播里执行：
-     * 1) 强制 adb 打开并走 TCP 5555（setprop service.adb.tcp.port=5555 + ctl.restart adbd，等同于 adb tcpip 5555）；
-     *    persist.adb.tcp.port=5555 已经写死，重启后 adbd 会默认监听 5555；这里再做一次重启确保清理陈旧连接。
-     * 2) HiCar 开启时把手机互联 USB 口切成 host，保证车机重启后仍能识别插线的华为手机。
+     * 开机广播中执行：
+     * 1) 打开 ADB 并监听 TCP 5555，清理陈旧连接；
+     * 2) HiCar 开启时把手机互联 USB 口切换为 host，确保重启后仍能识别有线连接的手机。
      */
     fun prepareBootEnvironment(context: Context) {
         runCatching {
@@ -138,18 +115,17 @@ object HiCarBridge {
     }
 
     /**
-     * 本车机自动化默认值：
-     * - 车机蓝牙地址已由 OpenHC 自动从 Settings.Secure 读取，不再需要手填；
-     * - 无线用 OpenHC 自动申请的「本地热点」（startLocalOnlyHotspot 自己拿到 SSID/密码/频段并生成二维码），
-     *   所以关掉「只用数据线连接」和缺少名称/密码的「车机自带热点」试验模式；
-     * - 手机蓝牙连上车机时自动回连（首次仍需手机扫一次二维码配对）。
+     * 初始化 HiCar 默认配置：
+     * - 蓝牙地址由 OpenHC 自动读取；
+     * - 无线使用 OpenHC 自动申请的本地热点生成二维码，关闭仅数据线与无效的车机自带热点；
+     * - 手机蓝牙连上车机时自动回连（首次仍需扫码配对）。
      */
     fun ensureOpenHcDefaults(context: Context) {
         runCatching {
             val app = context.applicationContext
             val raw = app.getSharedPreferences("openhc-wireless", Context.MODE_PRIVATE)
             if (raw.getBoolean("cartools_automation_defaults_v2", false)) {
-                // 已做过一次自动化默认值修正；只有在「车机自带热点」开着却没名称/密码时兜底回本地热点
+                // 车机自带热点缺少名称/密码时回退到本地热点
                 val prefs = io.github.gcbond.openhc.settings.WirelessPreferences(app)
                 if (prefs.carHotspot && prefs.carHotspotSettings() == null) prefs.carHotspot = false
                 return@runCatching
@@ -201,10 +177,7 @@ object HiCarBridge {
         return runCatching { MediaKeys.onWindowKey(event) }.getOrDefault(false)
     }
 
-    /**
-     * 广播通道没有 KeyEvent（只有 carplay_media_type=3/4），这里合成一对 DOWN/UP，
-     * 按 OpenHC MediaKeyForwarder 的配对规则交给 MediaKeys；结果回调在主线程。
-     */
+    /** 广播通道没有 KeyEvent（只有 carplay_media_type=3/4），这里合成一对 DOWN/UP 交给 MediaKeys，结果回调在主线程。 */
     fun forwardMediaKeyAsync(context: Context, keyCode: Int, onResult: (Boolean) -> Unit) {
         val appContext = context.applicationContext
         if (!isEnabled(appContext) || !isMediaKeyCode(keyCode)) {

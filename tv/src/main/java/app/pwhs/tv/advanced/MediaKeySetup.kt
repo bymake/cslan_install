@@ -5,10 +5,10 @@ import android.provider.Settings
 import android.util.Log
 
 /**
- * 按车控协议实现： `automation.MediaKeySetup.ensure(Context)`：
- *   Settings.Secure.user_setup_complete  != 1 → 置 1（日志 set user_setup_complete=1）
- *   Settings.Global.device_provisioned   != 1 → 置 1（日志 set device_provisioned=1）
- * 两段各自独立 runCatching（普通应用写不了就静默失败，不影响后续派发）
+ * 初始化系统设置标记：
+ *   Settings.Secure.user_setup_complete != 1 → 置 1
+ *   Settings.Global.device_provisioned  != 1 → 置 1
+ * 普通应用无写入权限时静默失败，不影响后续派发。
  */
 object MediaKeySetup {
 

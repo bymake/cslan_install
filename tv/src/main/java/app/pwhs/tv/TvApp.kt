@@ -2,7 +2,6 @@ package app.pwhs.tv
 
 import android.app.Activity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,13 +60,12 @@ import app.pwhs.tv.presentation.settings.SettingsScreen
 
 /**
  * 当前运行模式（TV / PHONE / CAR），由首次启动用户选择并持久化。
- * 布局与高级功能只随该模式变化，不再随窗口宽度或旋转自动切换。
+ * 布局与高级功能只随该模式变化，不随窗口宽度或旋转自动切换。
  */
 val LocalAppMode = compositionLocalOf { AppMode.TV }
 
 /**
  * 是否使用竖屏紧凑布局（PHONE / CAR 为 true，TV 为 false）。
- * 保留原有名称供各页面复用紧凑样式判断。
  */
 val LocalTvCompactLayout = compositionLocalOf { false }
 
@@ -80,11 +77,7 @@ private object TvRoute {
     const val ADVANCED = "advanced"
 }
 
-/**
- * Top-level TV shell: a static side Navigation Rail driving a Navigation Compose [NavHost].
- * On narrow / portrait windows the rail folds into a bottom navigation pill so the same TV app
- * stays usable at any resolution.
- */
+/** 应用主壳：按运行模式选择横屏侧边导航或竖屏底部导航。 */
 @Composable
 fun TvApp(
     mode: AppMode = AppMode.TV,
@@ -119,7 +112,7 @@ fun TvApp(
     BoxWithConstraints(
         modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
     ) {
-        // 只由用户选择的运行模式决定布局，不再按窗口宽度自动切换。
+        // 布局只由用户选择的运行模式决定。
         val compact = mode.isCompact
         // Auto-scale the compact layout: designed at 360x640dp, enlarged uniformly on
         // wider/taller screens (capped at 2x) so fonts/buttons/cards scale with the display.

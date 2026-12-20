@@ -1,18 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-cartools 云端 / 远程 WebAPI（Python 标准库实现，无第三方依赖）
+可选 WebAPI（Python 标准库实现，无第三方依赖）
 
-职责（纯参数与配置中心，不执行 ADB，不直接接触车机）：
-  - 登录鉴权（HMAC-SHA256 Token，可注销/过期）
-  - 保存功能 6 / 7 / 9 的配置与室外温度联动状态
-  - 按请求返回“动作描述”（action descriptor），由本地 APK 内置的 cartools 模块在设备上拼装并执行
+当前 App 仅使用：
   - App 版本检查与更新包下载
 
-本地 APK 收到 action 后在本机执行（由本 App 内置 cartools 模块完成）：
-  - media_key：本地派发系统媒体上一首/下一首按键事件
-  - keyevent：本地注入 188 / 189 按键事件
-  - apply_prefs：写入本 App 自己的 SharedPreferences（cartools.xml）
+以下接口为兼容后续扩展保留，当前 App 不调用：
+  - 登录鉴权（HMAC-SHA256 Token，可注销/过期）
+  - 保存功能 6 / 7 / 9 的配置与室外温度联动状态
+  - 按请求返回“动作描述”（action descriptor），由兼容客户端在设备上执行
 
 运行：
   python server.py --config config.json
@@ -811,15 +808,14 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="cartools 云端 WebAPI（参数/配置中心）")
+    parser = argparse.ArgumentParser(description="可选 WebAPI（版本检查 / 兼容接口）")
     parser.add_argument("--config", default=os.environ.get("CART_API_CONFIG") or DEFAULT_CONFIG)
     args = parser.parse_args()
     load_config(args.config)
     host, port = CONFIG["host"], int(CONFIG["port"])
     server = ThreadingHTTPServer((host, port), Handler)
-    print(f"Cartools Cloud WebAPI listening on http://{host}:{port}")
-    print("Mode: action-descriptor (no ADB on server; APK executes locally)")
-    print("POST /api/login  then use Authorization: Bearer <token>")
+    print(f"Optional WebAPI listening on http://{host}:{port}")
+    print("App version endpoint: GET /api/app/version (compatibility endpoints retained)")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

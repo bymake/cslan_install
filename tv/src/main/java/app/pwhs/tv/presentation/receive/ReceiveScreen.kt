@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -47,7 +46,6 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +60,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -77,7 +74,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -554,9 +550,7 @@ private fun ReceiveContent(
     Box(modifier = Modifier.fillMaxSize()) {
         if (pending != null) {
             // Hero Pending Card
-            // Portrait (compact) has far less vertical room: the headline + 32dp gap used to
-            // squeeze the card's Column so the action buttons were clamped to ~15dp tall and
-            // their labels clipped to nothing. Use compact title metrics there.
+            // 竖屏紧凑布局纵向空间有限，使用更紧凑的标题字号与间距，避免操作按钮被挤压。
             val compactPending = app.pwhs.tv.LocalTvCompactLayout.current
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -717,9 +711,7 @@ private fun ConnectedDeviceCard(
     client: ConnectedClient,
     onDisconnect: () -> Unit
 ) {
-    // Portrait (compact) has ~259dp of usable height here: keep icon/typography/spacings tight
-    // so the subtitle and the disconnect button are never clipped (1.15.11 screenshot showed
-    // "请在设备上选择或拖拽 APK 文" cut off with the button pushed off-card).
+    // 竖屏紧凑布局下高度有限，收紧图标、字号与间距，避免副标题或断开按钮被裁切。
     val compact = app.pwhs.tv.LocalTvCompactLayout.current
     Surface(
         shape = RoundedCornerShape(24.dp),
