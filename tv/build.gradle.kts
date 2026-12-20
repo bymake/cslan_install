@@ -114,6 +114,7 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     baselineProfile(project(":tv-baselineprofile"))
     implementation(libs.zxing.core)
+    implementation(libs.zxing.android.embedded)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)

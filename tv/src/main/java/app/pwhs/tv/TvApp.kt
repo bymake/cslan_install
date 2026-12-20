@@ -56,6 +56,7 @@ import app.pwhs.tv.mode.AppMode
 import app.pwhs.tv.presentation.advanced.CompactAdvancedScreen
 import app.pwhs.tv.presentation.manage.ManageScreen
 import app.pwhs.tv.presentation.receive.ReceiveScreen
+import app.pwhs.tv.presentation.send.PhoneSendScreen
 import app.pwhs.tv.presentation.settings.SettingsScreen
 
 /**
@@ -140,6 +141,7 @@ fun TvApp(
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         CompactNavHost(
                             navController = navController,
+                            phoneMode = mode == AppMode.PHONE,
                             showAdvanced = mode.hasAdvanced,
                             onRequestModeSwitch = { showModeSwitch = true },
                             modifier = Modifier.fillMaxSize(),
@@ -147,6 +149,7 @@ fun TvApp(
                     }
                     MobileBottomNav(
                         currentRoute = currentRoute,
+                        phoneMode = mode == AppMode.PHONE,
                         showAdvanced = mode.hasAdvanced,
                         onSelect = { navController.switchTab(it) },
                     )
@@ -240,6 +243,7 @@ private fun TvNavHost(
 @Composable
 private fun CompactNavHost(
     navController: NavHostController,
+    phoneMode: Boolean,
     showAdvanced: Boolean,
     onRequestModeSwitch: () -> Unit,
     modifier: Modifier = Modifier,
@@ -249,7 +253,13 @@ private fun CompactNavHost(
         startDestination = TvRoute.RECEIVE,
         modifier = modifier,
     ) {
-        composable(TvRoute.RECEIVE) { ReceiveScreen(modifier = Modifier.fillMaxSize()) }
+        composable(TvRoute.RECEIVE) {
+            if (phoneMode) {
+                PhoneSendScreen(modifier = Modifier.fillMaxSize())
+            } else {
+                ReceiveScreen(modifier = Modifier.fillMaxSize())
+            }
+        }
         composable(TvRoute.MANAGE) { ManageScreen(modifier = Modifier.fillMaxSize()) }
         composable(TvRoute.SETTINGS) {
             SettingsScreen(
@@ -317,6 +327,7 @@ private fun NavigationItem(
 @Composable
 private fun MobileBottomNav(
     currentRoute: String,
+    phoneMode: Boolean,
     showAdvanced: Boolean,
     onSelect: (String) -> Unit,
 ) {
@@ -331,8 +342,8 @@ private fun MobileBottomNav(
         MobileNavItem(
             selected = currentRoute == TvRoute.RECEIVE,
             onClick = { onSelect(TvRoute.RECEIVE) },
-            iconRes = R.drawable.ic_apk_install,
-            label = stringResource(R.string.tv_nav_install),
+            iconRes = if (phoneMode) R.drawable.ic_send else R.drawable.ic_apk_install,
+            label = stringResource(if (phoneMode) R.string.phone_send_tab else R.string.tv_nav_install),
             modifier = Modifier.weight(1f),
         )
         MobileNavItem(

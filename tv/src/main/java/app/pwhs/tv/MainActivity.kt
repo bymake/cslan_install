@@ -155,8 +155,12 @@ class MainActivity : ComponentActivity() {
                                     },
                                 )
                             } else {
-                                LaunchedEffect(Unit) {
-                                    app.pwhs.core.receiver.TvReceiver.start(applicationContext)
+                                LaunchedEffect(mode) {
+                                    if (mode == AppMode.PHONE) {
+                                        app.pwhs.core.receiver.TvReceiver.stop()
+                                    } else {
+                                        app.pwhs.core.receiver.TvReceiver.start(applicationContext)
+                                    }
                                 }
                                 TvApp(mode = mode)
                             }

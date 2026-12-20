@@ -102,4 +102,38 @@
     <string name="tv_nav_install">安装</string>
     <string name="tv_nav_manage">管理</string>
     <string name="tv_nav_settings">设置</string>
+
+    <!-- 手机版：扫一扫 / 发送到设备 -->
+    <string name="phone_send_tab">发送</string>
+    <string name="phone_send_title">发送到设备</string>
+    <string name="phone_send_scan_title">扫一扫设备二维码</string>
+    <string name="phone_send_scan_subtitle">扫描电视或车机上显示的安装二维码</string>
+    <string name="phone_send_scan_btn">扫一扫</string>
+    <string name="phone_send_scan_prompt">扫描设备上的二维码</string>
+    <string name="phone_send_nearby_title">附近设备</string>
+    <string name="phone_send_searching">正在搜索局域网设备…</string>
+    <string name="phone_send_nearby_empty">未发现设备时，可扫一扫或手动输入设备码</string>
+    <string name="phone_send_manual_btn">手动输入设备码 / IP</string>
+    <string name="phone_send_manual_title">连接设备</string>
+    <string name="phone_send_manual_hint">输入 4 位设备码或 IP[:端口]</string>
+    <string name="phone_send_manual_placeholder">例如 ERDH 或 192.168.1.10</string>
+    <string name="phone_send_connect">连接</string>
+    <string name="phone_send_connecting">连接中…</string>
+    <string name="phone_send_cancel">取消</string>
+    <string name="phone_send_invalid_input">请输入有效的设备码或 IP</string>
+    <string name="phone_send_connect_failed">无法连接到设备，请确认在同一局域网</string>
+    <string name="phone_send_connected_title">已连接设备</string>
+    <string name="phone_send_connected_subtitle">选择要发送的 APK</string>
+    <string name="phone_send_choose_apk">选择 APK</string>
+    <string name="phone_send_disconnect">断开连接</string>
+    <string name="phone_send_uploading">发送中…</string>
+    <string name="phone_send_success_title">已发送到设备</string>
+    <string name="phone_send_success_subtitle">请在设备屏幕上确认安装</string>
+    <string name="phone_send_send_another">再发一个</string>
+    <string name="phone_send_done">完成</string>
+    <string name="phone_send_error_title">发送失败</string>
+    <string name="phone_send_retry">重试</string>
+    <string name="phone_send_no_camera">未检测到可用摄像头</string>
+    <string name="phone_send_camera_permission">需要相机权限才能扫码</string>
+    <string name="phone_send_no_file_picker">未找到可用的文件选择器</string>
 </resources>

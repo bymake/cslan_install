@@ -120,4 +120,38 @@
 
     <!-- 方向盘媒体键无障碍通道 -->
     <string name="wheel_keys_description">方向盘上/下一曲按键交给本应用派发给正在播放的播放器（不读取界面内容）</string>
+
+    <!-- Phone mode: send APK to TV / car receiver -->
+    <string name="phone_send_tab">Send</string>
+    <string name="phone_send_title">Send to device</string>
+    <string name="phone_send_scan_title">Scan device QR code</string>
+    <string name="phone_send_scan_subtitle">Scan the install QR code shown on the TV or car screen.</string>
+    <string name="phone_send_scan_btn">Scan</string>
+    <string name="phone_send_scan_prompt">Scan the QR code on the device</string>
+    <string name="phone_send_nearby_title">Nearby devices</string>
+    <string name="phone_send_searching">Searching on the local network…</string>
+    <string name="phone_send_nearby_empty">If nothing appears, scan the QR code or enter a device code.</string>
+    <string name="phone_send_manual_btn">Enter device code / IP manually</string>
+    <string name="phone_send_manual_title">Connect to device</string>
+    <string name="phone_send_manual_hint">Enter the 4-character device code or IP[:port]</string>
+    <string name="phone_send_manual_placeholder">e.g. ERDH or 192.168.1.10</string>
+    <string name="phone_send_connect">Connect</string>
+    <string name="phone_send_connecting">Connecting…</string>
+    <string name="phone_send_cancel">Cancel</string>
+    <string name="phone_send_invalid_input">Enter a valid device code or IP</string>
+    <string name="phone_send_connect_failed">Unable to connect — check that both devices are on the same network</string>
+    <string name="phone_send_connected_title">Connected</string>
+    <string name="phone_send_connected_subtitle">Choose an APK to send</string>
+    <string name="phone_send_choose_apk">Choose APK</string>
+    <string name="phone_send_disconnect">Disconnect</string>
+    <string name="phone_send_uploading">Sending…</string>
+    <string name="phone_send_success_title">Sent to device</string>
+    <string name="phone_send_success_subtitle">Confirm installation on the device screen</string>
+    <string name="phone_send_send_another">Send another</string>
+    <string name="phone_send_done">Done</string>
+    <string name="phone_send_error_title">Send failed</string>
+    <string name="phone_send_retry">Retry</string>
+    <string name="phone_send_no_camera">No camera available</string>
+    <string name="phone_send_camera_permission">Camera permission is required to scan</string>
+    <string name="phone_send_no_file_picker">No file picker available</string>
 </resources>
