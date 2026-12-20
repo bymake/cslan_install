@@ -36,6 +36,8 @@
     <string name="tv_settings_section_install">Install</string>
     <string name="tv_settings_allow_installs_title">Allow installs from this app</string>
     <string name="tv_settings_allow_installs_subtitle">Open the system \'unknown sources\' setting</string>
+    <string name="tv_settings_unknown_source_on">Enabled</string>
+    <string name="tv_settings_unknown_source_off">Disabled</string>
     <string name="tv_settings_silent_install_title">Silent install (Root)</string>
     <string name="tv_settings_silent_install_on">On · installs without the system dialog</string>
     <string name="tv_settings_silent_install_off">Off · uses the system installer dialog</string>

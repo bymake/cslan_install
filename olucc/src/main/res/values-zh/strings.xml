@@ -18,6 +18,8 @@
     <string name="tv_settings_section_install">安装</string>
     <string name="tv_settings_allow_installs_title">允许从此应用程序安装</string>
     <string name="tv_settings_allow_installs_subtitle">打开系统“未知来源”设置</string>
+    <string name="tv_settings_unknown_source_on">已开启</string>
+    <string name="tv_settings_unknown_source_off">未开启</string>
     <string name="tv_settings_section_device">设备</string>
     <string name="tv_settings_device_title">这个装置</string>
     <string name="tv_settings_device_info">%1$s %2$s · Android %3$s（API %4$d）</string>

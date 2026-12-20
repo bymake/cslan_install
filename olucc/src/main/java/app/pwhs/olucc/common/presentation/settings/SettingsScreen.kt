@@ -2,6 +2,7 @@ package app.pwhs.olucc.common.presentation.settings
 
 import androidx.compose.runtime.mutableStateOf
 import app.pwhs.olucc.common.util.LocaleHelper
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -79,6 +80,7 @@ import app.pwhs.olucc.common.ui.theme.accentSwatchColor
 import app.pwhs.olucc.common.ui.components.TouchBox
 import app.pwhs.olucc.common.ui.components.AppleButtonSurface
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -125,6 +127,14 @@ fun SettingsScreen(
     var updateDownloading by remember { mutableStateOf(false) }
     var updateProgress by remember { mutableStateOf(0) }
     var updateMessage by remember { mutableStateOf("") }
+    // 「允许从此应用程序安装」系统开关状态，返回设置页后自动刷新
+    var canInstallUnknown by remember { mutableStateOf(canInstallFromUnknownSources(context)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            canInstallUnknown = canInstallFromUnknownSources(context)
+            delay(1000)
+        }
+    }
 
     val themeModeName by context.dataStore.data
         .map { it[stringPreferencesKey("theme_mode")] ?: ThemeMode.System.name }
@@ -272,17 +282,31 @@ fun SettingsScreen(
         item {
             SettingsCard(onClick = {
                 runCatching {
-                    context.startActivity(
+                    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         Intent(
                             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.parse("package:${context.packageName}"),
-                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
+                        )
+                    } else {
+                        Intent(Settings.ACTION_SECURITY_SETTINGS)
+                    }
+                    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }) {
                 TitleValue(
                     stringResource(R.string.tv_settings_allow_installs_title),
                     stringResource(R.string.tv_settings_allow_installs_subtitle)
+                )
+                Spacer(Modifier.height(if (compact) 3.dp else 8.dp))
+                Text(
+                    text = stringResource(
+                        if (canInstallUnknown) R.string.tv_settings_unknown_source_on
+                        else R.string.tv_settings_unknown_source_off
+                    ),
+                    style = if (compact) MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp)
+                    else MaterialTheme.typography.bodyMedium,
+                    color = if (canInstallUnknown) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.error,
                 )
             }
         }
@@ -568,6 +592,18 @@ private fun ThemeOptionCard(
         }
     }
 }
+
+@Suppress("DEPRECATION")
+private fun canInstallFromUnknownSources(context: Context): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        context.packageManager.canRequestPackageInstalls()
+    } else {
+        Settings.Secure.getInt(
+            context.contentResolver,
+            Settings.Secure.INSTALL_NON_MARKET_APPS,
+            0,
+        ) == 1
+    }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
