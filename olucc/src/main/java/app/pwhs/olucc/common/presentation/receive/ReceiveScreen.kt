@@ -516,8 +516,10 @@ private fun SidebarTab(
     ) {
         Row(
             modifier = Modifier.padding(
-                horizontal = if (compact) 10.dp else 16.dp,
-                vertical = if (compact) 10.dp else 16.dp
+                start = if (selected) (if (compact) 14.dp else 24.dp) else (if (compact) 10.dp else 16.dp),
+                top = if (compact) 10.dp else 16.dp,
+                end = if (compact) 10.dp else 16.dp,
+                bottom = if (compact) 10.dp else 16.dp
             ),
             verticalAlignment = Alignment.CenterVertically
         ) {
