@@ -7,23 +7,17 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * 第 1 层持久化：高级页的全部配置（API 地址、登录态、各功能开关/目标/档位）都落盘到
+ * 第 1 层持久化：高级页的全部配置（登录态、各功能开关/目标/档位）都落盘到
  * SharedPreferences `advanced_panel`，重启车机、杀进程后不丢；后台服务读的也是这一份。
+ *
+ * 版本服务的地址已在 [AppUpdater.VERSION_API_BASE_URL] 编译期写死，不再读这里。
  */
 object AdvancedPrefs {
     private const val FILE = "advanced_panel"
-    const val DEFAULT_BASE_URL = "http://192.168.10.88:8090"
 
     private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     // ---- 连接与登录 ----
-    fun baseUrl(ctx: Context): String =
-        sp(ctx).getString("api_base", DEFAULT_BASE_URL).orEmpty().ifBlank { DEFAULT_BASE_URL }
-
-    fun setBaseUrl(ctx: Context, value: String) {
-        sp(ctx).edit().putString("api_base", value.trim().trimEnd('/')).apply()
-    }
-
     fun username(ctx: Context): String = sp(ctx).getString("username", "").orEmpty()
     fun token(ctx: Context): String = sp(ctx).getString("token", "").orEmpty()
     fun tokenExpiresAt(ctx: Context): Long = sp(ctx).getLong("token_expires_at", 0L)

@@ -59,7 +59,7 @@
 ### 版本检查与更新
 
 - App 在本机读取自身 `versionName` / `versionCode`，读取失败时回退到编译期生成的 `BuildConfig` 版本号
-- 车机版设置页向可选版本服务请求 `/api/app/version?package=<包名>&versionCode=<版本号>`；有新版本时显示更新按钮，下载 APK 后调起系统安装器
+- 三种模式（TV / PHONE / CAR）的设置页「关于」都会向编译期写死的版本服务 `https://api.olucc.com/api/app/version?package=<包名>&versionCode=<版本号>` 检查；有新版本时显示更新按钮，下载 APK 后调起系统安装器（不再读取高级页 `api_base` 配置）
 - 版本服务不可达时静默跳过，不影响其他功能
 
 ### 局域网互传
@@ -79,7 +79,7 @@
 | 手机版（PHONE） | 竖屏紧凑：底部导航胶囊、堆叠面板、触控优先 | 发送（扫一扫 / 附近设备 / 手动设备码）/ 管理 / 设置；不提供手机本地安装 |
 | 车机版（CAR） | 竖屏紧凑（与手机版共用） | 安装 / 管理 / 设置 + **高级**车控菜单 |
 
-只有**车机版**才启用高级衍生功能：高级页、方向盘媒体键、保活服务、无障碍/通知监听、内置 HiCar（OpenHC）以及版本检查。电视版与手机版会在运行时禁用相关组件且不初始化 OpenHC，不会产生后台常驻。
+只有**车机版**才启用高级衍生功能：高级页、方向盘媒体键、保活服务、无障碍/通知监听、内置 HiCar（OpenHC）。电视版与手机版会在运行时禁用相关组件且不初始化 OpenHC，不会产生后台常驻。
 
 界面规范统一：三模式共用同一套 Apple 风格按钮与滑动开关（配色跟随设置里的外观主题），页头等高，右侧统一「退出」按钮，点击即关闭本体。
 
@@ -135,11 +135,11 @@ python server.py --config config.json
 
 ## 版本与发布
 
-当前版本 **1.16.0**（versionCode `2065`）。
+当前版本 **1.20.0**（versionCode `2100`）。
 
 - App 版本号写在 `olucc/build.gradle.kts`，同时用于生成 `BuildConfig` 兜底版本号
-- 若启用版本服务，发布新包时同步 `webapi/config.json` 的 `app_version`
-- 单 APK 交付：`./gradlew :olucc:assembleRelease`，产物命名为 `olucc-install-car-tv-v1.16.0.apk`
+- 版本检查地址固定在 `AppUpdater.VERSION_API_BASE_URL`（`https://api.olucc.com/`），编译期写死；发布新包时同步生产版本服务的 `app_version`
+- 单 APK 交付：`./gradlew :olucc:assembleRelease`，产物命名为 `olucc-install-car-tv-v1.20.0.apk`
 - 默认分支为 `main`；历史改动记录见 [MODIFICATIONS.md](MODIFICATIONS.md)
 
 ---

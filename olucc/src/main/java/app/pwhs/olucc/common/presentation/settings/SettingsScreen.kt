@@ -45,7 +45,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.pwhs.olucc.R
-import app.pwhs.olucc.LocalAppMode
 import app.pwhs.olucc.LocalTvCompactLayout
 import app.pwhs.olucc.common.mode.AppMode
 import app.pwhs.olucc.common.mode.AppModeStore
@@ -74,7 +73,6 @@ import app.pwhs.core.data.local.dataStore
 import app.pwhs.core.domain.AppThemePreset
 import app.pwhs.core.domain.ThemeMode
 import app.pwhs.core.util.RootShell
-import app.pwhs.olucc.car.advanced.AdvancedPrefs
 import app.pwhs.olucc.car.advanced.AppUpdater
 import app.pwhs.olucc.common.ui.theme.accentSwatchColor
 import app.pwhs.olucc.common.ui.components.TouchBox
@@ -144,20 +142,12 @@ fun SettingsScreen(
         .map { it[stringPreferencesKey("theme_preset")] ?: AppThemePreset.Orange.name }
         .collectAsState(initial = AppThemePreset.Orange.name)
 
-    val appMode = LocalAppMode.current
-
-    // 版本检查仅车机模式使用；其他模式不请求版本服务。
-    LaunchedEffect(compact, appMode) {
-        if (appMode != AppMode.CAR) {
-            updateInfo = null
-            updateChecking = false
-            return@LaunchedEffect
-        }
+    // 单 APK 三种运行模式共用同一套版本检查：有更新就在「关于」提示。
+    LaunchedEffect(versionCode) {
         updateChecking = true
         val res = withContext(Dispatchers.IO) {
             runCatching {
                 AppUpdater.checkVersion(
-                    AdvancedPrefs.baseUrl(context),
                     context.packageName,
                     versionCode,
                 )
@@ -424,76 +414,74 @@ fun SettingsScreen(
                                 modifier = Modifier.padding(top = 4.dp)
                             )
                         }
-                        if (compact) {
-                            val info = updateInfo
-                            when {
-                                updateDownloading -> Text(
-                                    "正在下载更新 ${updateProgress}%",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(top = 3.dp),
+                        val info = updateInfo
+                        when {
+                            updateDownloading -> Text(
+                                "正在下载更新 ${updateProgress}%",
+                                style = if (compact) MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp) else MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = if (compact) 3.dp else 8.dp),
+                            )
+                            info != null -> Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(top = if (compact) 4.dp else 10.dp),
+                            ) {
+                                Text(
+                                    "发现新版本 ${info.versionName}",
+                                    style = if (compact) MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, lineHeight = 14.sp) else MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.weight(1f),
                                 )
-                                info != null -> Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                ) {
-                                    Text(
-                                        "发现新版本 ${info.versionName}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, lineHeight = 14.sp),
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.error,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    AppleButtonSurface(
-                                        onClick = {
-                                            if (updateDownloading) return@AppleButtonSurface
-                                            updateDownloading = true
-                                            updateProgress = 0
-                                            updateMessage = ""
-                                            scope.launch {
-                                                val res = withContext(Dispatchers.IO) {
-                                                    runCatching {
-                                                        AppUpdater.downloadApk(context, info.downloadUrl) { p ->
-                                                            updateProgress = p
-                                                        }
+                                AppleButtonSurface(
+                                    onClick = {
+                                        if (updateDownloading) return@AppleButtonSurface
+                                        updateDownloading = true
+                                        updateProgress = 0
+                                        updateMessage = ""
+                                        scope.launch {
+                                            val res = withContext(Dispatchers.IO) {
+                                                runCatching {
+                                                    AppUpdater.downloadApk(context, info.downloadUrl) { p ->
+                                                        updateProgress = p
                                                     }
                                                 }
-                                                updateDownloading = false
-                                                val file = res.getOrNull()
-                                                if (file != null) {
-                                                    val opened = AppUpdater.installApk(context, file)
-                                                    updateMessage = if (opened) "" else "请允许安装未知应用后重新点击更新"
-                                                } else {
-                                                    updateMessage = "下载失败：${res.exceptionOrNull()?.message}"
-                                                }
                                             }
-                                        },
-                                        modifier = Modifier.height(24.dp),
-                                        shape = RoundedCornerShape(8.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            "更新",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.padding(horizontal = 10.dp),
-                                        )
-                                    }
+                                            updateDownloading = false
+                                            val file = res.getOrNull()
+                                            if (file != null) {
+                                                val opened = AppUpdater.installApk(context, file)
+                                                updateMessage = if (opened) "" else "请允许安装未知应用后重新点击更新"
+                                            } else {
+                                                updateMessage = "下载失败：${res.exceptionOrNull()?.message}"
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.height(if (compact) 24.dp else 40.dp),
+                                    shape = RoundedCornerShape(if (compact) 8.dp else 12.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        "更新",
+                                        style = if (compact) MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp) else MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.padding(horizontal = if (compact) 10.dp else 20.dp),
+                                    )
                                 }
-                                updateMessage.isNotBlank() -> Text(
-                                    updateMessage,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-                                    color = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.padding(top = 3.dp),
-                                )
-                                updateChecking -> Text(
-                                    "检查更新中…",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 2.dp),
-                                )
                             }
+                            updateMessage.isNotBlank() -> Text(
+                                updateMessage,
+                                style = if (compact) MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp) else MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = if (compact) 3.dp else 8.dp),
+                            )
+                            updateChecking -> Text(
+                                "检查更新中…",
+                                style = if (compact) MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp) else MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = if (compact) 2.dp else 6.dp),
+                            )
                         }
                     }
                 }

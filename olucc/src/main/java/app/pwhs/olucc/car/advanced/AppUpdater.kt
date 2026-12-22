@@ -13,6 +13,9 @@ import java.net.URL
 
 /** 版本检查 + 下载更新包 + 拉起系统安装。 */
 object AppUpdater {
+    /** 版本服务地址编译期写死，不再读取高级页/本地配置的 api_base。 */
+    const val VERSION_API_BASE_URL = "https://api.olucc.com/"
+
     data class VersionInfo(
         val versionName: String,
         val versionCode: Long,
@@ -21,8 +24,8 @@ object AppUpdater {
         val packageName: String,
     )
 
-    fun checkVersion(baseUrl: String, packageName: String, versionCode: Long): VersionInfo {
-        val json = AdvancedApi(baseUrl).get(AdvancedApi.versionPath(packageName, versionCode))
+    fun checkVersion(packageName: String, versionCode: Long): VersionInfo {
+        val json = AdvancedApi(VERSION_API_BASE_URL).get(AdvancedApi.versionPath(packageName, versionCode))
         return parse(json)
     }
 

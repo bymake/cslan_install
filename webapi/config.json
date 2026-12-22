@@ -13,11 +13,11 @@
   },
   "app_version": {
     "packageName": "app.pwhs.universalinstaller",
-    "versionName": "1.16.0",
-    "versionCode": 2065,
-    "file": "../build/olucc-install-car-tv-v1.16.0.apk",
-    "changelog": "1.16.0：单 APK 支持首次启动选择电视版 / 手机版 / 车机版；车机版独占高级菜单与车控后台；清理未使用的 BouncyCastle Picnic 资源",
-    "publishedAt": "2026-12-20"
+    "versionName": "1.20.0",
+    "versionCode": 2100,
+    "file": "../build/olucc-install-car-tv-v1.20.0.apk",
+    "changelog": "1.20.0：三种模式设置页统一在「关于」检查更新；版本服务地址编译期固定为 https://api.olucc.com/，不再使用 api_base 配置；电视版选中间距修正",
+    "publishedAt": "2026-12-22"
   },
   "users": [
     {

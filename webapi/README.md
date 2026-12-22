@@ -35,7 +35,7 @@ Windows 也可双击 `start_api.bat`。默认监听 `0.0.0.0:8090`，启动后�
 
 ```bash
 curl http://127.0.0.1:8090/api/health
-curl "http://127.0.0.1:8090/api/app/version?package=app.pwhs.universalinstaller&versionCode=2065"
+curl "http://127.0.0.1:8090/api/app/version?package=app.pwhs.universalinstaller&versionCode=2100"
 ```
 
 ---
@@ -61,9 +61,9 @@ curl "http://127.0.0.1:8090/api/app/version?package=app.pwhs.universalinstaller&
 | 字段 | 说明 |
 | --- | --- |
 | `packageName` | 应用包名，`app.pwhs.universalinstaller` |
-| `versionName` | 展示版本号，如 `1.16.0` |
-| `versionCode` | 递增整数版本号，如 `2065` |
-| `file` | APK 路径，相对 `webapi/` 目录或绝对路径；默认 `../build/olucc-install-car-tv-v1.16.0.apk` |
+| `versionName` | 展示版本号，如 `1.20.0` |
+| `versionCode` | 递增整数版本号，如 `2100` |
+| `file` | APK 路径，相对 `webapi/` 目录或绝对路径；默认 `../build/olucc-install-car-tv-v1.20.0.apk` |
 | `changelog` | 更新说明 |
 | `publishedAt` | 发布日期 |
 | `downloadUrl` | 可选；非空时优先于自动生成的 `/api/app/download` 地址 |
