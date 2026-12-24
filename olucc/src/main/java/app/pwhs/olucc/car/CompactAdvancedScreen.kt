@@ -328,7 +328,10 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 14.dp),
     ) {
-        CompactPageHeader(title = "高级")
+        CompactPageHeader(
+            title = "高级",
+            suffix = "剩余${AdvancedGate.remainingDays(context)}天",
+        )
         if (message.isNotBlank()) {
             StatusBanner(message, error = isErrorText(message))
             Spacer(Modifier.height(6.dp))

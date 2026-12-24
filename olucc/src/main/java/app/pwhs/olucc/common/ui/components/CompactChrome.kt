@@ -2,9 +2,11 @@ package app.pwhs.olucc.common.ui.components
 
 import android.app.Activity
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,19 +28,33 @@ import androidx.tv.material3.Text
 fun CompactPageHeader(
     title: String,
     modifier: Modifier = Modifier,
+    suffix: String = "",
 ) {
     val context = LocalContext.current
     Row(
         modifier = modifier.fillMaxWidth().height(46.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 19.sp, lineHeight = 23.sp),
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
+        Row(
             modifier = Modifier.weight(1f),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 19.sp, lineHeight = 23.sp),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (suffix.isNotBlank()) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = suffix,
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         AppleButtonSurface(
             onClick = { (context as? Activity)?.finish() },
             primary = false,

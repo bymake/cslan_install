@@ -85,6 +85,26 @@ object AdvancedGate {
         prefs(context).edit().putLong(KEY_UNLOCK_UNTIL, expireAtMillis).apply()
     }
 
+    /** 剩余有效天数，按自然日计算，到期当天显示 1 天，最多显示 999 天。 */
+    fun remainingDays(context: Context): Int {
+        val until = prefs(context).getLong(KEY_UNLOCK_UNTIL, 0L)
+        if (until <= System.currentTimeMillis()) return 0
+        val zone = TimeZone.getDefault()
+        val today = Calendar.getInstance(zone)
+        val expiry = Calendar.getInstance(zone).apply { timeInMillis = until }
+        val utc = TimeZone.getTimeZone("UTC")
+        fun dayStart(calendar: Calendar): Long = Calendar.getInstance(utc).apply {
+            clear()
+            set(
+                calendar.get(Calendar.YEAR),
+                calendar.get(Calendar.MONTH),
+                calendar.get(Calendar.DAY_OF_MONTH),
+            )
+        }.timeInMillis
+        val days = ((dayStart(expiry) - dayStart(today)) / DAY_MS).toInt()
+        return days.coerceIn(1, 999)
+    }
+
     /** 优先由 ANDROID_ID 派生固定 6 位设备码；读不到时用本地保存的随机码兜底。 */
     fun deviceCode(context: Context): String {
         val app = context.applicationContext
