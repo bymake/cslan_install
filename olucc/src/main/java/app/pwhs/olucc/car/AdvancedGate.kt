@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,11 +26,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,16 +42,16 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.pwhs.olucc.common.ui.components.AppleButtonSurface
 import app.pwhs.olucc.common.ui.components.CompactPageHeader
-import java.math.BigInteger
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Locale
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-/** 离线高级功能门禁：随机设备码 + 本地算法校验验证码。 */
+/** 离线高级功能门禁：随机设备码 + 本地算法校验 8 位验证码。 */
 object AdvancedGate {
     private val secret = listOf("Olucc", "Adv", "Gate", "2026", "#7k9Q").joinToString("")
+    private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
     @Volatile
     private var unlocked = false
@@ -66,14 +69,18 @@ object AdvancedGate {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(secret.toByteArray(Charsets.UTF_8), "HmacSHA256"))
         val digest = mac.doFinal("olucc-advanced-v1:${deviceCode.trim()}".toByteArray(Charsets.UTF_8))
-        val hex = digest.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
-        val value = BigInteger(hex.substring(0, 8), 16).mod(BigInteger.valueOf(1_000_000L)).toInt()
-        return String.format(Locale.US, "%06d", value)
+        var value = 0L
+        for (i in 0 until 5) {
+            value = (value shl 8) or (digest[i].toLong() and 0xFF)
+        }
+        return CharArray(8) { index ->
+            ALPHABET[((value shr (35 - index * 5)) and 0x1F).toInt()]
+        }.concatToString()
     }
 
     fun verify(deviceCode: String, input: String): Boolean {
         val expected = expectedCode(deviceCode).toByteArray(Charsets.UTF_8)
-        val actual = input.trim().toByteArray(Charsets.UTF_8)
+        val actual = input.trim().uppercase(Locale.ROOT).toByteArray(Charsets.UTF_8)
         return expected.size == actual.size && MessageDigest.isEqual(expected, actual)
     }
 }
@@ -110,9 +117,9 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
 
     fun submit() {
         if (verifying) return
-        val code = input.trim()
-        if (code.length != 6) {
-            error = "请输入 6 位验证码"
+        val code = input.trim().uppercase(Locale.ROOT)
+        if (code.length != 8) {
+            error = "请输入 8 位验证码"
             return
         }
         if (AdvancedGate.verify(deviceCode, code)) {
@@ -144,7 +151,7 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "输入设备码对应的验证码后进入高级页面",
+                text = "输入设备码对应的 8 位验证码后进入高级页面",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -215,43 +222,70 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(5.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(42.dp)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(
-                                1.dp,
-                                if (inputFocused) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
-                                RoundedCornerShape(11.dp),
-                            )
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    val activeIndex = (input.length / 2).coerceAtMost(3)
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            repeat(4) { index ->
+                                val start = index * 2
+                                val segment = if (start < input.length) {
+                                    input.substring(start, minOf(start + 2, input.length))
+                                } else {
+                                    ""
+                                }
+                                val display = segment.padEnd(2, '-')
+                                val active = index == activeIndex
+                                val shape = RoundedCornerShape(11.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(54.dp)
+                                        .clip(shape)
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .border(
+                                            width = if (active && inputFocused) 2.dp else 1.dp,
+                                            color = if (active && inputFocused) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+                                            shape = shape,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = display.toCharArray().joinToString(" "),
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontSize = 22.sp,
+                                            lineHeight = 26.sp,
+                                            letterSpacing = 1.sp,
+                                        ),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (segment.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                        else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
                         BasicTextField(
                             value = input,
                             onValueChange = { raw ->
-                                val digits = raw.filter(Char::isDigit).take(6)
-                                input = digits
+                                input = raw.uppercase(Locale.ROOT)
+                                    .filter { it in 'A'..'Z' || it in '0'..'9' }
+                                    .take(8)
                                 error = ""
                             },
                             singleLine = true,
-                            textStyle = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 18.sp,
-                                lineHeight = 22.sp,
-                                letterSpacing = 3.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            ),
+                            textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.primary),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
+                                capitalization = KeyboardCapitalization.Characters,
+                                keyboardType = KeyboardType.Text,
                                 imeAction = ImeAction.Done,
                             ),
                             keyboardActions = KeyboardActions(onDone = { submit() }),
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .matchParentSize()
+                                .alpha(0f)
                                 .onFocusChanged { inputFocused = it.isFocused },
                         )
                     }
@@ -266,7 +300,7 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     AppleButtonSurface(
                         onClick = { submit() },
-                        enabled = input.trim().length == 6,
+                        enabled = input.trim().length == 8,
                         primary = true,
                         modifier = Modifier.fillMaxWidth().height(44.dp),
                         shape = RoundedCornerShape(12.dp),

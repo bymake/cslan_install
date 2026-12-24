@@ -49,7 +49,7 @@
     <string name="tv_common_size_bytes">%d ب</string>
     <string name="tv_manage_version_prefix">الخامس%s</string>
     <string name="install_storage_title">تخزين</string>
-    <string name="install_storage_value">%1$s مجاني / %2$s</string>
+    <string name="install_storage_value">%1$s / %2$s</string>
     <string name="tv_receive_local_files">التنزيلات المحلية</string>
     <string name="tv_receive_grant_all_files">منح الوصول إلى كافة الملفات</string>
     <string name="tv_manage_storage_used">التخزين المستخدم</string>

@@ -49,7 +49,7 @@
     <string name="tv_common_size_bytes">%d Б</string>
     <string name="tv_manage_version_prefix">против</string>
     <string name="install_storage_title">Хранилище</string>
-    <string name="install_storage_value">%1$s бесплатно / %2$s</string>
+    <string name="install_storage_value">%1$s / %2$s</string>
     <string name="tv_receive_local_files">Локальные загрузки</string>
     <string name="tv_receive_grant_all_files">Предоставить доступ ко всем файлам</string>
     <string name="tv_manage_storage_used">Использовано памяти</string>

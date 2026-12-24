@@ -49,7 +49,7 @@
     <string name="tv_common_size_bytes">%dB</string>
     <string name="tv_manage_version_prefix">v%s</string>
     <string name="install_storage_title">저장</string>
-    <string name="install_storage_value">%1$s 무료 / %2$s</string>
+    <string name="install_storage_value">%1$s / %2$s</string>
     <string name="tv_receive_local_files">로컬 다운로드</string>
     <string name="tv_receive_grant_all_files">모든 파일 액세스 권한 부여</string>
     <string name="tv_manage_storage_used">사용된 저장소</string>

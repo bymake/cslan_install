@@ -99,8 +99,8 @@
     <string name="tv_common_size_kb">%.0f KB</string>
     <string name="tv_common_size_bytes">%d B</string>
     <string name="tv_manage_version_prefix">v%s</string>
-    <string name="install_storage_title">Storage</string>
-    <string name="install_storage_value">%1$s free / %2$s</string>
+    <string name="install_storage_title">Memory</string>
+    <string name="install_storage_value">%1$s / %2$s</string>
     <string name="tv_receive_local_files">Local Downloads</string>
     <string name="tv_receive_grant_all_files">Grant All Files Access</string>
     <string name="tv_manage_storage_used">Storage used</string>

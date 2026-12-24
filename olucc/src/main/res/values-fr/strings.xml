@@ -49,7 +49,7 @@
     <string name="tv_common_size_bytes">%d B</string>
     <string name="tv_manage_version_prefix">contre</string>
     <string name="install_storage_title">Stockage</string>
-    <string name="install_storage_value">%1$s gratuits / %2$s</string>
+    <string name="install_storage_value">%1$s / %2$s</string>
     <string name="tv_receive_local_files">Téléchargements locaux</string>
     <string name="tv_receive_grant_all_files">Accorder \'accès à tous les fichiers</string>
     <string name="tv_manage_storage_used">Stockage utilisé</string>

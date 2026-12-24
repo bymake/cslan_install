@@ -54,8 +54,8 @@
     <string name="tv_common_size_kb">%.0f KB</string>
     <string name="tv_common_size_bytes">%dB</string>
     <string name="tv_manage_version_prefix">v%s</string>
-    <string name="install_storage_title">贮存</string>
-    <string name="install_storage_value">%1$s 免费 / %2$s</string>
+    <string name="install_storage_title">内存</string>
+    <string name="install_storage_value">%1$s / %2$s</string>
     <string name="tv_receive_local_files">本地下载</string>
     <string name="tv_receive_grant_all_files">授予所有文件访问权限</string>
     <string name="tv_manage_storage_used">使用的存储空间</string>
