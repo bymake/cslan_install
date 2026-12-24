@@ -118,17 +118,17 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
         if (!verifying) return@LaunchedEffect
         progress.snapTo(0f)
         val steps = listOf(
-            Triple("正在验证", 0.35f, 550),
-            Triple("验证成功", 0.62f, 550),
-            Triple("解密功能", 0.88f, 600),
-            Triple("完成", 1f, 400),
+            Triple("正在验证", 0.25f, 400),
+            Triple("验证成功", 0.40f, 300),
+            Triple("正在解密功能", 0.90f, 1500),
+            Triple("完成", 1f, 250),
         )
         for ((label, target, duration) in steps) {
             stageText = label
             progress.animateTo(target, animationSpec = tween(duration, easing = FastOutSlowInEasing))
-            if (label != "完成") delay(150)
+            if (label != "完成") delay(if (label == "正在解密功能") 150 else 100)
         }
-        delay(120)
+        delay(150)
         onUnlocked()
     }
 
