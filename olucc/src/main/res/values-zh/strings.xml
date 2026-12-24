@@ -31,12 +31,16 @@
     <string name="tv_manage_title">已安装的应用程序</string>
     <string name="tv_manage_filter_user">用户</string>
     <string name="tv_manage_filter_system">系统</string>
+    <string name="tv_manage_filter_received">已安装</string>
     <string name="tv_manage_filter_disabled">已停用</string>
     <string name="tv_manage_sort_name">姓名</string>
     <string name="tv_manage_sort_size">尺寸</string>
     <string name="tv_manage_sort_date">日期</string>
     <string name="tv_manage_action_open">打开应用程序</string>
     <string name="tv_manage_action_uninstall">卸载</string>
+    <string name="tv_manage_action_delete_received">删除安装包</string>
+    <string name="tv_manage_confirm_delete_received_title">删除接收的安装包 %s？</string>
+    <string name="tv_manage_received_empty">没有接收的安装包</string>
     <string name="tv_manage_action_extract">提取APK</string>
     <string name="tv_manage_action_settings">系统设置</string>
     <string name="tv_manage_action_close">关闭</string>

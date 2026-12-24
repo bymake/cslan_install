@@ -20,7 +20,7 @@ import app.pwhs.core.install.ApkExtractor
 import app.pwhs.core.telemetry.AnalyticsHelper
 import app.pwhs.core.telemetry.TelemetryEvents
 
-enum class AppFilter { User, System, Disabled }
+enum class AppFilter { User, System, Received, Disabled }
 enum class SortBy { Name, Size, Date }
 
 sealed interface ExtractState {
@@ -55,6 +55,9 @@ data class ManageUiState(
     val rootAvailable: Boolean = false,
     val selectionMode: Boolean = false,
     val selectedPackages: Set<String> = emptySet(),
+    val receivedFiles: List<ReceivedApkFile> = emptyList(),
+    val filteredReceived: List<ReceivedApkFile> = emptyList(),
+    val receivedLoading: Boolean = false,
 )
 
 class ManageViewModel(application: Application) : AndroidViewModel(application) {
@@ -71,6 +74,8 @@ class ManageViewModel(application: Application) : AndroidViewModel(application) 
     private val _rootAvailable = MutableStateFlow(false)
     private val _selectionMode = MutableStateFlow(false)
     private val _selectedPackages = MutableStateFlow<Set<String>>(emptySet())
+    private val _receivedFiles = MutableStateFlow<List<ReceivedApkFile>>(emptyList())
+    private val _receivedLoading = MutableStateFlow(false)
 
     private val _actionResult = MutableStateFlow<ActionResult?>(null)
     val actionResult: StateFlow<ActionResult?> = _actionResult.asStateFlow()
@@ -81,7 +86,7 @@ class ManageViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<ManageUiState> = combine(
         listOf(
             _apps, _isLoading, _filter, _sortBy, _searchQuery, _extractState,
-            _rootAvailable, _selectionMode, _selectedPackages,
+            _rootAvailable, _selectionMode, _selectedPackages, _receivedFiles, _receivedLoading,
         )
     ) { flows ->
         @Suppress("UNCHECKED_CAST")
@@ -95,11 +100,15 @@ class ManageViewModel(application: Application) : AndroidViewModel(application) 
         val selectionMode = flows[7] as Boolean
         @Suppress("UNCHECKED_CAST")
         val selected = flows[8] as Set<String>
+        @Suppress("UNCHECKED_CAST")
+        val received = flows[9] as List<ReceivedApkFile>
+        val receivedLoading = flows[10] as Boolean
 
         val filtered = apps.filter { app ->
             val matchesFilter = when (filter) {
                 AppFilter.User -> !app.isSystemApp && app.enabled
                 AppFilter.System -> app.isSystemApp
+                AppFilter.Received -> false
                 AppFilter.Disabled -> !app.enabled
             }
             val matchesQuery = query.isBlank() ||
@@ -113,7 +122,19 @@ class ManageViewModel(application: Application) : AndroidViewModel(application) 
                 SortBy.Date -> list.sortedByDescending { it.installedAt }
             }
         }
-        ManageUiState(apps, filtered, loading, filter, sortBy, query, extract, root, selectionMode, selected)
+        val filteredReceived = received.filter { file ->
+            query.isBlank() || file.fileName.contains(query, ignoreCase = true)
+        }.let { list ->
+            when (sortBy) {
+                SortBy.Name -> list.sortedBy { it.fileName.lowercase() }
+                SortBy.Size -> list.sortedByDescending { it.sizeBytes }
+                SortBy.Date -> list.sortedByDescending { it.lastModified }
+            }
+        }
+        ManageUiState(
+            apps, filtered, loading, filter, sortBy, query, extract, root, selectionMode, selected,
+            received, filteredReceived, receivedLoading,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ManageUiState())
 
     init {
@@ -139,7 +160,27 @@ class ManageViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Silent refresh entry point for the UI (e.g. after a system-dialog uninstall completes). */
     fun refresh() {
-        viewModelScope.launch { reloadSilently() }
+        viewModelScope.launch {
+            if (_filter.value == AppFilter.Received) loadReceivedInternal() else reloadSilently()
+        }
+    }
+
+    fun loadReceived() {
+        viewModelScope.launch { loadReceivedInternal() }
+    }
+
+    private suspend fun loadReceivedInternal() {
+        _receivedLoading.value = true
+        _receivedFiles.value = withContext(Dispatchers.IO) { ReceivedApkStore.list(appContext) }
+        _receivedLoading.value = false
+    }
+
+    fun deleteReceived(file: ReceivedApkFile) = runAction(reloadApps = false) {
+        val ok = withContext(Dispatchers.IO) {
+            runCatching { ReceivedApkStore.delete(appContext, file.fileName) }.getOrDefault(false)
+        }
+        if (ok) ActionResult("已删除 ${file.fileName}", isError = false)
+        else ActionResult("删除失败：${file.fileName}", isError = true)
     }
 
     // ── Privileged single-app actions (root) ─────────────────────────────────
@@ -186,7 +227,7 @@ class ManageViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Runs a privileged op with single-flight guard, then silently reloads and posts the result. */
-    private fun runAction(block: suspend () -> ActionResult) {
+    private fun runAction(reloadApps: Boolean = true, block: suspend () -> ActionResult) {
         if (actionInFlight) return
         actionInFlight = true
         viewModelScope.launch {
@@ -197,7 +238,7 @@ class ManageViewModel(application: Application) : AndroidViewModel(application) 
             } finally {
                 actionInFlight = false
             }
-            reloadSilently()
+            if (reloadApps) reloadSilently() else loadReceivedInternal()
         }
     }
 
@@ -257,6 +298,7 @@ class ManageViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setFilter(filter: AppFilter) {
         _filter.value = filter
+        if (filter == AppFilter.Received) loadReceived()
     }
 
     fun setSortBy(sortBy: SortBy) {

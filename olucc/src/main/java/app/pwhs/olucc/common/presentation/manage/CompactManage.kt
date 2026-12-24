@@ -63,7 +63,9 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.pwhs.core.domain.InstalledApp
+import app.pwhs.olucc.LocalAppMode
 import app.pwhs.olucc.R
+import app.pwhs.olucc.common.mode.AppMode
 import app.pwhs.olucc.formatSize
 import app.pwhs.olucc.rememberAppIcon
 import app.pwhs.olucc.common.ui.components.AppleButtonSurface
@@ -81,8 +83,10 @@ import app.pwhs.olucc.common.ui.components.TouchBox
 internal fun CompactManagePane(
     uiState: ManageUiState,
     selected: InstalledApp?,
+    selectedReceived: ReceivedApkFile?,
     firstRowFocus: FocusRequester,
     onSelect: (InstalledApp) -> Unit,
+    onSelectReceived: (ReceivedApkFile) -> Unit,
     onSearch: (String) -> Unit,
     onFilter: (AppFilter) -> Unit,
     onSort: (SortBy) -> Unit,
@@ -93,9 +97,13 @@ internal fun CompactManagePane(
     onUninstall: (InstalledApp) -> Unit,
     onExtract: (InstalledApp) -> Unit,
     onAppSettings: (InstalledApp) -> Unit,
+    onDeleteReceived: (ReceivedApkFile) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val firstPackage = uiState.filteredApps.firstOrNull()?.packageName
+    val firstReceived = uiState.filteredReceived.firstOrNull()?.fileName
+    val showReceivedFilter = LocalAppMode.current != AppMode.PHONE
+    val receivedMode = showReceivedFilter && uiState.filter == AppFilter.Received
     val rootInteraction = remember { MutableInteractionSource() }
     Column(
         Modifier
@@ -153,6 +161,9 @@ internal fun CompactManagePane(
             ) {
                 SmallChip(stringResource(R.string.tv_manage_filter_user), uiState.filter == AppFilter.User) { onFilter(AppFilter.User) }
                 SmallChip(stringResource(R.string.tv_manage_filter_system), uiState.filter == AppFilter.System) { onFilter(AppFilter.System) }
+                if (showReceivedFilter) {
+                    SmallChip(stringResource(R.string.tv_manage_filter_received), uiState.filter == AppFilter.Received) { onFilter(AppFilter.Received) }
+                }
                 SmallChip(stringResource(R.string.tv_manage_filter_disabled), uiState.filter == AppFilter.Disabled) { onFilter(AppFilter.Disabled) }
                 SmallChip(stringResource(R.string.tv_manage_sort_name), uiState.sortBy == SortBy.Name) { onSort(SortBy.Name) }
                 SmallChip(stringResource(R.string.tv_manage_sort_size), uiState.sortBy == SortBy.Size) { onSort(SortBy.Size) }
@@ -169,7 +180,44 @@ internal fun CompactManagePane(
             contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (uiState.isLoading) {
+            if (receivedMode) {
+                if (uiState.receivedLoading) {
+                    items(6) { CompactLoadingRow() }
+                } else if (uiState.filteredReceived.isEmpty()) {
+                    item {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(
+                                Icons.Rounded.SearchOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(30.dp),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.tv_manage_received_empty),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (uiState.searchQuery.isNotBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                SmallChip(stringResource(R.string.tv_manage_clear_search), false) { onSearch("") }
+                            }
+                        }
+                    }
+                } else {
+                    items(uiState.filteredReceived, key = { it.fileName }) { file ->
+                        CompactReceivedRow(
+                            file = file,
+                            selected = selectedReceived?.fileName == file.fileName,
+                            focusRequester = if (file.fileName == firstReceived) firstRowFocus else null,
+                            onClick = { onSelectReceived(file) },
+                        )
+                    }
+                }
+            } else if (uiState.isLoading) {
                 items(6) { CompactLoadingRow() }
             } else if (uiState.filteredApps.isEmpty()) {
                 item {
@@ -209,28 +257,48 @@ internal fun CompactManagePane(
 
         // Keep the last selected app while the exit animation plays, so the sheet can slide away
         // instead of vanishing in one frame.
-        var lastSheetApp by remember { mutableStateOf<InstalledApp?>(null) }
-        SideEffect { if (selected != null) lastSheetApp = selected }
-        val sheetApp = selected ?: lastSheetApp
-        AnimatedVisibility(
-            visible = selected != null && !uiState.isLoading,
-            enter = expandVertically(animationSpec = tween(220), expandFrom = Alignment.Bottom) +
-                fadeIn(animationSpec = tween(180)),
-            exit = shrinkVertically(animationSpec = tween(180), shrinkTowards = Alignment.Bottom) +
-                fadeOut(animationSpec = tween(120)),
-        ) {
-            if (sheetApp != null) {
-                CompactDetailSheet(
-                    app = sheetApp,
-                    rootAvailable = uiState.rootAvailable,
-                    onOpen = { onOpen(sheetApp) },
-                    onForceStop = { onForceStop(sheetApp) },
-                    onToggleEnabled = { onToggleEnabled(sheetApp) },
-                    onClearData = { onClearData(sheetApp) },
-                    onUninstall = { onUninstall(sheetApp) },
-                    onExtract = { onExtract(sheetApp) },
-                    onAppSettings = { onAppSettings(sheetApp) },
-                )
+        if (receivedMode) {
+            var lastSheetReceived by remember { mutableStateOf<ReceivedApkFile?>(null) }
+            SideEffect { if (selectedReceived != null) lastSheetReceived = selectedReceived }
+            val sheetReceived = selectedReceived ?: lastSheetReceived
+            AnimatedVisibility(
+                visible = selectedReceived != null && !uiState.receivedLoading,
+                enter = expandVertically(animationSpec = tween(220), expandFrom = Alignment.Bottom) +
+                    fadeIn(animationSpec = tween(180)),
+                exit = shrinkVertically(animationSpec = tween(180), shrinkTowards = Alignment.Bottom) +
+                    fadeOut(animationSpec = tween(120)),
+            ) {
+                if (sheetReceived != null) {
+                    CompactReceivedSheet(
+                        file = sheetReceived,
+                        onDelete = { onDeleteReceived(sheetReceived) },
+                    )
+                }
+            }
+        } else {
+            var lastSheetApp by remember { mutableStateOf<InstalledApp?>(null) }
+            SideEffect { if (selected != null) lastSheetApp = selected }
+            val sheetApp = selected ?: lastSheetApp
+            AnimatedVisibility(
+                visible = selected != null && !uiState.isLoading,
+                enter = expandVertically(animationSpec = tween(220), expandFrom = Alignment.Bottom) +
+                    fadeIn(animationSpec = tween(180)),
+                exit = shrinkVertically(animationSpec = tween(180), shrinkTowards = Alignment.Bottom) +
+                    fadeOut(animationSpec = tween(120)),
+            ) {
+                if (sheetApp != null) {
+                    CompactDetailSheet(
+                        app = sheetApp,
+                        rootAvailable = uiState.rootAvailable,
+                        onOpen = { onOpen(sheetApp) },
+                        onForceStop = { onForceStop(sheetApp) },
+                        onToggleEnabled = { onToggleEnabled(sheetApp) },
+                        onClearData = { onClearData(sheetApp) },
+                        onUninstall = { onUninstall(sheetApp) },
+                        onExtract = { onExtract(sheetApp) },
+                        onAppSettings = { onAppSettings(sheetApp) },
+                    )
+                }
             }
         }
     }
@@ -341,6 +409,110 @@ private fun CompactAppRow(
                 )
             }
         }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun CompactReceivedRow(
+    file: ReceivedApkFile,
+    selected: Boolean,
+    focusRequester: FocusRequester?,
+    onClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    TouchBox(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { if (it.isFocused && !selected) onClick() },
+        shape = RoundedCornerShape(11.dp),
+        backgroundColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = file.fileName.take(1).uppercase(),
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = file.fileName,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.sp, lineHeight = 16.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "${formatSize(context, file.sizeBytes)} · ${ReceivedApkStore.formatDate(file.lastModified)}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.5.sp, lineHeight = 12.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                imageVector = if (selected) Icons.Rounded.KeyboardArrowDown else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(15.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun CompactReceivedSheet(
+    file: ReceivedApkFile,
+    onDelete: () -> Unit,
+) {
+    val context = LocalContext.current
+    val sheetShape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(sheetShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f), sheetShape)
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+    ) {
+        Text(
+            text = file.fileName,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp, lineHeight = 17.sp),
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = "${formatSize(context, file.sizeBytes)} · ${ReceivedApkStore.formatDate(file.lastModified)}",
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        SheetButton(
+            text = stringResource(R.string.tv_manage_action_delete_received),
+            onClick = onDelete,
+            destructive = true,
+            shape = RoundedCornerShape(9.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

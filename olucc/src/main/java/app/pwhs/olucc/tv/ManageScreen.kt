@@ -85,6 +85,8 @@ import app.pwhs.olucc.common.presentation.manage.AppFilter
 import app.pwhs.olucc.common.presentation.manage.CompactManagePane
 import app.pwhs.olucc.common.presentation.manage.ExtractState
 import app.pwhs.olucc.common.presentation.manage.ManageViewModel
+import app.pwhs.olucc.common.presentation.manage.ReceivedApkFile
+import app.pwhs.olucc.common.presentation.manage.ReceivedApkStore
 import app.pwhs.olucc.common.presentation.manage.SortBy
 import app.pwhs.olucc.common.ui.components.AppleButtonSurface
 import app.pwhs.olucc.common.ui.components.ShimmerBox
@@ -105,6 +107,7 @@ fun ManageScreen(
     val actionResult by viewModel.actionResult.collectAsState()
     val compact = LocalTvCompactLayout.current
     var focusedApp by remember { mutableStateOf<InstalledApp?>(null) }
+    var focusedReceived by remember { mutableStateOf<ReceivedApkFile?>(null) }
     var confirm by remember { mutableStateOf<ConfirmAction?>(null) }
     val context = LocalContext.current
 
@@ -151,6 +154,27 @@ fun ManageScreen(
         }
     }
 
+    LaunchedEffect(uiState.filter, uiState.filteredReceived, uiState.receivedLoading, compact) {
+        if (uiState.filter != AppFilter.Received) {
+            focusedReceived = null
+            return@LaunchedEffect
+        }
+        if (uiState.receivedLoading) return@LaunchedEffect
+        val current = focusedReceived
+        val fresh = uiState.filteredReceived.firstOrNull { it.fileName == current?.fileName }
+        if (compact) {
+            focusedReceived = fresh
+            return@LaunchedEffect
+        }
+        when {
+            fresh != null -> if (fresh != current) focusedReceived = fresh
+            else -> {
+                focusedReceived = uiState.filteredReceived.firstOrNull()
+                if (uiState.filteredReceived.isNotEmpty()) runCatching { firstRowFocus.requestFocus() }
+            }
+        }
+    }
+
     // Destructive privileged actions confirm first (no system dialog on the silent root path).
     confirm?.let { pending ->
         ConfirmDialog(
@@ -159,6 +183,10 @@ fun ManageScreen(
                 when (pending) {
                     is ConfirmAction.Uninstall -> viewModel.uninstallSilent(pending.app)
                     is ConfirmAction.ClearData -> viewModel.clearData(pending.app)
+                    is ConfirmAction.DeleteReceived -> {
+                        viewModel.deleteReceived(pending.item)
+                        focusedReceived = null
+                    }
                 }
                 confirm = null
             },
@@ -223,6 +251,7 @@ fun ManageScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TouchChip(label = stringResource(R.string.tv_manage_filter_user), selected = uiState.filter == AppFilter.User, onClick = { viewModel.setFilter(AppFilter.User) })
                     TouchChip(label = stringResource(R.string.tv_manage_filter_system), selected = uiState.filter == AppFilter.System, onClick = { viewModel.setFilter(AppFilter.System) })
+                    TouchChip(label = stringResource(R.string.tv_manage_filter_received), selected = uiState.filter == AppFilter.Received, onClick = { viewModel.setFilter(AppFilter.Received) })
                     TouchChip(label = stringResource(R.string.tv_manage_filter_disabled), selected = uiState.filter == AppFilter.Disabled, onClick = { viewModel.setFilter(AppFilter.Disabled) })
                 }
                 Spacer(Modifier.height(8.dp))
@@ -242,6 +271,11 @@ fun ManageScreen(
                     selected = uiState.filter == AppFilter.System,
                     label = stringResource(R.string.tv_manage_filter_system),
                     onClick = { viewModel.setFilter(AppFilter.System) }
+                )
+                SmallFilterChip(
+                    selected = uiState.filter == AppFilter.Received,
+                    label = stringResource(R.string.tv_manage_filter_received),
+                    onClick = { viewModel.setFilter(AppFilter.Received) }
                 )
                 SmallFilterChip(
                     selected = uiState.filter == AppFilter.Disabled,
@@ -284,7 +318,34 @@ fun ManageScreen(
                 contentPadding = PaddingValues(bottom = if (compact) 16.dp else 64.dp),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 4.dp)
             ) {
-                if (uiState.isLoading) {
+                if (uiState.filter == AppFilter.Received) {
+                    if (uiState.receivedLoading) {
+                        items(8) { LoadingRow() }
+                    } else if (uiState.filteredReceived.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier.fillParentMaxHeight(0.5f).fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.tv_manage_received_empty),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            }
+                        }
+                    } else {
+                        val firstFileName = uiState.filteredReceived.firstOrNull()?.fileName
+                        items(uiState.filteredReceived, key = { it.fileName }) { file ->
+                            ReceivedListRow(
+                                file = file,
+                                isSelected = { focusedReceived?.fileName == file.fileName },
+                                focusRequester = if (file.fileName == firstFileName) firstRowFocus else null,
+                                onFocus = { focusedReceived = file }
+                            )
+                        }
+                    }
+                } else if (uiState.isLoading) {
                     items(8) { LoadingRow() }
                 } else if (uiState.filteredApps.isEmpty()) {
                     item {
@@ -327,6 +388,15 @@ fun ManageScreen(
                     vertical = if (compact) 12.dp else 48.dp
                 )
         ) {
+            if (uiState.filter == AppFilter.Received) {
+                ReceivedDetailPane(
+                    file = focusedReceived,
+                    loading = uiState.receivedLoading,
+                    searchQuery = uiState.searchQuery,
+                    onClearSearch = { viewModel.setSearchQuery("") },
+                    onDelete = { confirm = ConfirmAction.DeleteReceived(it) },
+                )
+            } else {
             AnimatedContent(
                 targetState = focusedApp,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -456,6 +526,7 @@ fun ManageScreen(
                     }
                 }
             }
+            }
         }
     }
 
@@ -463,8 +534,10 @@ fun ManageScreen(
         CompactManagePane(
             uiState = uiState,
             selected = focusedApp,
+            selectedReceived = focusedReceived,
             firstRowFocus = firstRowFocus,
             onSelect = { focusedApp = it },
+            onSelectReceived = { focusedReceived = it },
             onSearch = { viewModel.setSearchQuery(it) },
             onFilter = { viewModel.setFilter(it) },
             onSort = { viewModel.setSortBy(it) },
@@ -490,7 +563,11 @@ fun ManageScreen(
                     )
                 }
             },
-            onDismiss = { focusedApp = null },
+            onDeleteReceived = { confirm = ConfirmAction.DeleteReceived(it) },
+            onDismiss = {
+                focusedApp = null
+                focusedReceived = null
+            },
         )
     } else {
         Row(modifier = Modifier.fillMaxSize()) {
@@ -641,6 +718,185 @@ private fun AppListRow(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
+private fun ReceivedListRow(
+    file: ReceivedApkFile,
+    isSelected: () -> Boolean,
+    focusRequester: FocusRequester?,
+    onFocus: () -> Unit
+) {
+    val compact = LocalTvCompactLayout.current
+    val context = LocalContext.current
+    val meta = "${formatSize(context, file.sizeBytes)} · ${ReceivedApkStore.formatDate(file.lastModified)}"
+    if (compact) {
+        val selected = isSelected()
+        TouchBox(
+            onClick = onFocus,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .onFocusChanged { if (it.isFocused) onFocus() },
+            shape = RoundedCornerShape(14.dp),
+            backgroundColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(text = file.fileName.take(1).uppercase(), style = MaterialTheme.typography.titleMedium)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = file.fileName,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        return
+    }
+    val shape = RoundedCornerShape(12.dp)
+    Surface(
+        onClick = { /* Detail pane updates on focus */ },
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { if (it.isFocused) onFocus() },
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.Transparent,
+            focusedContainerColor = MaterialTheme.colorScheme.onSurface,
+            contentColor = if (isSelected()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            focusedContentColor = MaterialTheme.colorScheme.surface
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = file.fileName.take(1).uppercase(), style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = file.fileName,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = if (isSelected()) FontWeight.Bold else FontWeight.Normal
+                )
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun ReceivedDetailPane(
+    file: ReceivedApkFile?,
+    loading: Boolean,
+    searchQuery: String,
+    onClearSearch: () -> Unit,
+    onDelete: (ReceivedApkFile) -> Unit,
+) {
+    val compact = LocalTvCompactLayout.current
+    val context = LocalContext.current
+    AnimatedContent(
+        targetState = file,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "receivedDetailTransition"
+    ) { item ->
+        if (item != null && !loading) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = item.fileName,
+                    style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
+                InfoBlock(
+                    label = stringResource(R.string.tv_manage_sort_size),
+                    value = formatSize(context, item.sizeBytes)
+                )
+                InfoBlock(
+                    label = stringResource(R.string.tv_manage_sort_date),
+                    value = ReceivedApkStore.formatDate(item.lastModified)
+                )
+                Spacer(Modifier.height(if (compact) 16.dp else 32.dp))
+                ActionItem(
+                    label = stringResource(R.string.tv_manage_action_delete_received),
+                    destructive = true,
+                ) { onDelete(item) }
+                Spacer(Modifier.height(64.dp))
+            }
+        } else {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when {
+                    loading -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        ShimmerBox(modifier = Modifier.size(120.dp), shape = RoundedCornerShape(20.dp))
+                        Spacer(Modifier.height(24.dp))
+                        ShimmerBox(modifier = Modifier.width(200.dp).height(32.dp), shape = RoundedCornerShape(8.dp))
+                    }
+                    searchQuery.isNotBlank() -> DetailEmptyState(
+                        icon = Icons.Rounded.SearchOff,
+                        title = stringResource(R.string.tv_manage_no_matches, searchQuery),
+                        actionLabel = stringResource(R.string.tv_manage_clear_search),
+                        onAction = onClearSearch,
+                    )
+                    else -> DetailEmptyState(
+                        icon = Icons.Rounded.Apps,
+                        title = stringResource(R.string.tv_manage_received_empty),
+                        actionLabel = null,
+                        onAction = {},
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
 private fun ActionItem(
     label: String,
     modifier: Modifier = Modifier,
@@ -742,9 +998,9 @@ private fun LoadingRow() {
 
 /** A destructive Manage action awaiting confirmation (silent root path has no system dialog). */
 private sealed interface ConfirmAction {
-    val app: InstalledApp
-    data class Uninstall(override val app: InstalledApp) : ConfirmAction
-    data class ClearData(override val app: InstalledApp) : ConfirmAction
+    data class Uninstall(val app: InstalledApp) : ConfirmAction
+    data class ClearData(val app: InstalledApp) : ConfirmAction
+    data class DeleteReceived(val item: ReceivedApkFile) : ConfirmAction
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -757,6 +1013,7 @@ private fun ConfirmDialog(
     val title = when (action) {
         is ConfirmAction.Uninstall -> stringResource(R.string.tv_manage_confirm_uninstall_title, action.app.appName)
         is ConfirmAction.ClearData -> stringResource(R.string.tv_manage_confirm_clear_title, action.app.appName)
+        is ConfirmAction.DeleteReceived -> stringResource(R.string.tv_manage_confirm_delete_received_title, action.item.fileName)
     }
     // Default focus on Cancel so a stray center-press never fires the destructive action.
     val cancelFocus = remember { FocusRequester() }

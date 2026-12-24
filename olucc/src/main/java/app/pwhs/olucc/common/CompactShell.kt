@@ -29,7 +29,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.pwhs.olucc.R
-import app.pwhs.olucc.car.CompactAdvancedScreen
+import app.pwhs.olucc.car.AdvancedGateScreen
 import app.pwhs.olucc.common.presentation.receive.ReceiveScreen
 import app.pwhs.olucc.common.presentation.settings.SettingsScreen
 import app.pwhs.olucc.common.ui.components.TouchBox
@@ -94,7 +94,7 @@ private fun CompactNavHost(
             )
         }
         if (showAdvanced) {
-            composable(AppRoute.ADVANCED) { CompactAdvancedScreen(modifier = Modifier.fillMaxSize()) }
+            composable(AppRoute.ADVANCED) { AdvancedGateScreen(modifier = Modifier.fillMaxSize()) }
         }
     }
 }

@@ -57,6 +57,7 @@
     <string name="tv_manage_title">Installed apps</string>
     <string name="tv_manage_filter_user">User</string>
     <string name="tv_manage_filter_system">System</string>
+    <string name="tv_manage_filter_received">Installed</string>
     <string name="tv_manage_filter_disabled">Disabled</string>
     <string name="tv_manage_sort_name">Name</string>
     <string name="tv_manage_sort_size">Size</string>
@@ -72,6 +73,9 @@
     <string name="tv_manage_action_clear_data">Clear data</string>
     <string name="tv_manage_confirm_uninstall_title">Uninstall %s?</string>
     <string name="tv_manage_confirm_clear_title">Clear all data of %s?</string>
+    <string name="tv_manage_confirm_delete_received_title">Delete received package %s?</string>
+    <string name="tv_manage_action_delete_received">Delete package</string>
+    <string name="tv_manage_received_empty">No received packages</string>
     <string name="tv_manage_confirm_irreversible">This action can\'t be undone.</string>
     <string name="tv_manage_confirm_yes">Confirm</string>
     <string name="tv_manage_confirm_cancel">Cancel</string>

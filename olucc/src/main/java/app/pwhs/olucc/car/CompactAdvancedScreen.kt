@@ -111,7 +111,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
     var keyChannelOn by remember { mutableStateOf(initialKeyChannelOn) }
     var mediaTakeover by remember { mutableStateOf(AdvancedPrefs.mediaTakeover(context) && initialKeyChannelOn) }
     val forwardEnabled by remember { mutableStateOf(AdvancedPrefs.forwardEnabled(context)) }
-    var customForwardEnabled by remember { mutableStateOf(AdvancedPrefs.customForwardEnabled(context)) }
+    var customForwardEnabled by remember { mutableStateOf(AdvancedPrefs.customForwardEnabled(context) && initialKeyChannelOn) }
     var customTarget by remember { mutableStateOf(AdvancedPrefs.customTarget(context)) }
     var customAppPackage by remember { mutableStateOf(WheelCustomApp.selectedPackage(context)) }
     var customAppLabel by remember {
@@ -180,7 +180,10 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             val enabled = WheelKeyAccessibilityService.isEnabled(context)
             if (enabled != keyChannelOn) {
                 keyChannelOn = enabled
-                if (!enabled) mediaTakeover = false
+                if (!enabled) {
+                    mediaTakeover = false
+                    customForwardEnabled = false
+                }
             }
             delay(1000)
         }
@@ -245,7 +248,12 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
     // 从系统无障碍页返回后自动复核按键通道状态（用户点了"详情页/设置页"回来就能看到结果）
     LaunchedEffect(Unit) {
         while (true) {
-            keyChannelOn = WheelKeyAccessibilityService.isEnabled(context)
+            val enabled = WheelKeyAccessibilityService.isEnabled(context)
+            keyChannelOn = enabled
+            if (!enabled) {
+                mediaTakeover = false
+                customForwardEnabled = false
+            }
             delay(2000)
         }
     }
@@ -295,11 +303,14 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                 } else {
                     customAppPackage = app.packageName
                     customAppLabel = app.label
-                    customForwardEnabled = true
+                    val channelOn = WheelKeyAccessibilityService.isEnabled(context)
+                    keyChannelOn = channelOn
+                    customForwardEnabled = channelOn
                     customTarget = "pkg:${app.packageName}"
                     AdvancedPrefs.saveCustomApp(context, app.packageName, app.label)
                     persistWheel()
-                    message = "*键映射已设为：${app.label}（按方向盘 *键打开）"
+                    message = if (channelOn) "*键映射已设为：${app.label}（按方向盘 *键打开）"
+                    else "*键映射已设为：${app.label}（按键通道未开启，未启用转发）"
                 }
                 pickerMode = null
                 autoPickerIndex = -1
@@ -396,8 +407,22 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     SwitchRow("转发 *键映射", customForwardEnabled) {
+                        if (it) {
+                            val channelOn = WheelKeyAccessibilityService.isEnabled(context)
+                            keyChannelOn = channelOn
+                            if (!channelOn) {
+                                customForwardEnabled = true
+                                message = "按键通道未开启，无法开启 *键映射：请先开启无障碍权限"
+                                scope.launch {
+                                    delay(260)
+                                    customForwardEnabled = false
+                                }
+                                return@SwitchRow
+                            }
+                        }
                         customForwardEnabled = it
                         persistWheel()
+                        message = if (it) "*键映射转发已开启" else "*键映射转发已关闭"
                     }
                     Spacer(Modifier.height(3.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
