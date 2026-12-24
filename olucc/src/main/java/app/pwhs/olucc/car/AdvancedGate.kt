@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.pwhs.olucc.common.ui.components.AppleButtonSurface
 import app.pwhs.olucc.common.ui.components.CompactPageHeader
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Locale
@@ -104,30 +107,51 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
     val deviceCode = remember { AdvancedGate.newDeviceCode() }
     var input by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    var checking by remember { mutableStateOf(false) }
     var verifying by remember { mutableStateOf(false) }
+    var stageText by remember { mutableStateOf("正在验证") }
     var inputFocused by remember { mutableStateOf(false) }
     val progress = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(verifying) {
         if (!verifying) return@LaunchedEffect
         progress.snapTo(0f)
-        progress.animateTo(1f, animationSpec = tween(1400, easing = FastOutSlowInEasing))
+        val steps = listOf(
+            Triple("正在验证", 0.35f, 550),
+            Triple("验证成功", 0.62f, 550),
+            Triple("解密功能", 0.88f, 600),
+            Triple("完成", 1f, 400),
+        )
+        for ((label, target, duration) in steps) {
+            stageText = label
+            progress.animateTo(target, animationSpec = tween(duration, easing = FastOutSlowInEasing))
+            if (label != "完成") delay(150)
+        }
+        delay(120)
         onUnlocked()
     }
 
     fun submit() {
-        if (verifying) return
+        if (checking || verifying) return
         val code = input.trim().uppercase(Locale.ROOT)
-        if (code.length != 8) {
-            error = "请输入 8 位验证码"
-            return
-        }
-        if (AdvancedGate.verify(deviceCode, code)) {
-            error = ""
-            verifying = true
-        } else {
-            error = "验证码错误，请重新输入"
-            input = ""
+        scope.launch {
+            checking = true
+            delay(30)
+            if (code.length != 8) {
+                error = "请输入 8 位验证码"
+                checking = false
+                return@launch
+            }
+            if (AdvancedGate.verify(deviceCode, code)) {
+                error = ""
+                checking = false
+                verifying = true
+            } else {
+                error = "验证码错误，请重新输入"
+                input = ""
+                checking = false
+            }
         }
     }
 
@@ -151,7 +175,7 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "输入设备码对应的 8 位验证码后进入高级页面",
+                text = "输入验证码启用高级功能",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -166,7 +190,7 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
                     .padding(horizontal = 14.dp, vertical = 14.dp),
             ) {
                 Text(
-                    text = "随机设备码",
+                    text = "设备码",
                     style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -186,7 +210,7 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
                 Spacer(Modifier.height(14.dp))
                 if (verifying) {
                     Text(
-                        text = "验证成功，正在加载高级功能…",
+                        text = stageText,
                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -300,14 +324,14 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     AppleButtonSurface(
                         onClick = { submit() },
-                        enabled = input.trim().length == 8,
+                        enabled = input.trim().length == 8 && !checking,
                         primary = true,
                         modifier = Modifier.fillMaxWidth().height(44.dp),
                         shape = RoundedCornerShape(12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "验证并进入",
+                            text = "确认",
                             style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimary,
