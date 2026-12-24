@@ -1,5 +1,7 @@
 package app.pwhs.olucc.car
 
+import android.content.Context
+import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -31,6 +33,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -45,70 +48,159 @@ import app.pwhs.olucc.common.ui.components.AppleButtonSurface
 import app.pwhs.olucc.common.ui.components.CompactPageHeader
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.math.BigInteger
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-/** 离线高级功能门禁：随机设备码 + 本地算法校验 8 位验证码。 */
+/** 离线高级功能门禁：每设备固定设备码 + 带到期日的 8 位验证码。 */
 object AdvancedGate {
     private val secret = listOf("Olucc", "Adv", "Gate", "2026", "#7k9Q").joinToString("")
     private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    private const val PREFS = "advanced_gate"
+    private const val KEY_UNLOCK_UNTIL = "unlock_until"
+    private const val KEY_FALLBACK_DEVICE_CODE = "fallback_device_code"
+    private const val EPOCH_2000_UTC_MS = 946684800000L
+    private const val DAY_MS = 86_400_000L
 
-    @Volatile
-    private var unlocked = false
+    data class GateResult(val valid: Boolean, val expireAtMillis: Long = 0L)
 
-    fun isUnlocked(): Boolean = unlocked
-    fun unlock() { unlocked = true }
-    fun reset() { unlocked = false }
+    private fun prefs(context: Context) = context.applicationContext
+        .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun newDeviceCode(): String {
-        val n = SecureRandom().nextInt(900000) + 100000
-        return n.toString()
+    fun isUnlocked(context: Context): Boolean {
+        val until = prefs(context).getLong(KEY_UNLOCK_UNTIL, 0L)
+        if (until <= System.currentTimeMillis()) {
+            if (until > 0L) prefs(context).edit().remove(KEY_UNLOCK_UNTIL).apply()
+            return false
+        }
+        return true
     }
 
-    fun expectedCode(deviceCode: String): String {
+    fun unlock(context: Context, expireAtMillis: Long) {
+        prefs(context).edit().putLong(KEY_UNLOCK_UNTIL, expireAtMillis).apply()
+    }
+
+    /** 优先由 ANDROID_ID 派生固定 6 位设备码；读不到时用本地保存的随机码兜底。 */
+    fun deviceCode(context: Context): String {
+        val app = context.applicationContext
+        val store = prefs(app)
+        val androidId = runCatching {
+            Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID)
+        }.getOrNull()
+        if (!androidId.isNullOrBlank() && androidId != "9774d56d682e549c") {
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest("$androidId|${app.packageName}".toByteArray(Charsets.UTF_8))
+            val value = BigInteger(1, digest.copyOfRange(0, 4))
+                .mod(BigInteger.valueOf(900000))
+                .toInt() + 100000
+            return value.toString()
+        }
+        val saved = store.getString(KEY_FALLBACK_DEVICE_CODE, null)
+        if (!saved.isNullOrBlank() && saved.length == 6 && saved.all { it.isDigit() }) return saved
+        val generated = (SecureRandom().nextInt(900000) + 100000).toString()
+        store.edit().putString(KEY_FALLBACK_DEVICE_CODE, generated).apply()
+        return generated
+    }
+
+    private fun encodeBlock(value: Int, chars: Int): String = buildString(chars) {
+        for (i in chars - 1 downTo 0) {
+            append(ALPHABET[(value ushr (i * 5)) and 0x1F])
+        }
+    }
+
+    private fun decodeBlock(text: String): Int? {
+        var value = 0
+        for (ch in text) {
+            val idx = ALPHABET.indexOf(ch)
+            if (idx < 0) return null
+            value = (value shl 5) or idx
+        }
+        return value
+    }
+
+    private fun mac(deviceCode: String, expiryDay: Int): Int {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(secret.toByteArray(Charsets.UTF_8), "HmacSHA256"))
-        val digest = mac.doFinal("olucc-advanced-v1:${deviceCode.trim()}".toByteArray(Charsets.UTF_8))
-        var value = 0L
-        for (i in 0 until 5) {
-            value = (value shl 8) or (digest[i].toLong() and 0xFF)
+        val digest = mac.doFinal(
+            "olucc-advanced-v2:${deviceCode.trim()}:$expiryDay".toByteArray(Charsets.UTF_8)
+        )
+        var value = 0
+        for (i in 0 until 4) {
+            value = (value shl 8) or (digest[i].toInt() and 0xFF)
         }
-        return CharArray(8) { index ->
-            ALPHABET[((value shr (35 - index * 5)) and 0x1F).toInt()]
-        }.concatToString()
+        return value ushr 7
     }
 
-    fun verify(deviceCode: String, input: String): Boolean {
-        val expected = expectedCode(deviceCode).toByteArray(Charsets.UTF_8)
-        val actual = input.trim().uppercase(Locale.ROOT).toByteArray(Charsets.UTF_8)
-        return expected.size == actual.size && MessageDigest.isEqual(expected, actual)
+    private fun expireAtMillis(expiryDay: Int): Long {
+        val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            timeInMillis = EPOCH_2000_UTC_MS + expiryDay.toLong() * DAY_MS
+        }
+        return Calendar.getInstance().apply {
+            clear()
+            set(
+                utc.get(Calendar.YEAR),
+                utc.get(Calendar.MONTH),
+                utc.get(Calendar.DAY_OF_MONTH),
+                23, 59, 59,
+            )
+            set(Calendar.MILLISECOND, 999)
+        }.timeInMillis
     }
-}
+
+    fun verify(deviceCode: String, input: String): GateResult {
+        val code = input.trim().uppercase(Locale.ROOT)
+        if (code.length != 8) return GateResult(false)
+        val expiryDay = decodeBlock(code.substring(0, 3)) ?: return GateResult(false)
+        val givenMac = decodeBlock(code.substring(3, 8)) ?: return GateResult(false)
+        if (givenMac != mac(deviceCode, expiryDay)) return GateResult(false)
+        val expireAt = expireAtMillis(expiryDay)
+        if (expireAt <= System.currentTimeMillis()) return GateResult(false)
+        return GateResult(true, expireAt)
+    }
+
+    }
 
 @Composable
 fun AdvancedGateScreen(modifier: Modifier = Modifier) {
-    var unlocked by remember { mutableStateOf(AdvancedGate.isUnlocked()) }
+    val context = LocalContext.current
+    var unlocked by remember { mutableStateOf(AdvancedGate.isUnlocked(context)) }
+
+    LaunchedEffect(unlocked) {
+        if (!unlocked) return@LaunchedEffect
+        while (true) {
+            delay(60_000)
+            if (!AdvancedGate.isUnlocked(context)) {
+                unlocked = false
+                break
+            }
+        }
+    }
+
     if (unlocked) {
         CompactAdvancedScreen(modifier = modifier)
         return
     }
-    AdvancedGateView(modifier = modifier, onUnlocked = {
-        AdvancedGate.unlock()
+    AdvancedGateView(modifier = modifier, onUnlocked = { expireAt ->
+        AdvancedGate.unlock(context, expireAt)
         unlocked = true
     })
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
-    val deviceCode = remember { AdvancedGate.newDeviceCode() }
+private fun AdvancedGateView(modifier: Modifier, onUnlocked: (Long) -> Unit) {
+    val context = LocalContext.current
+    val deviceCode = remember { AdvancedGate.deviceCode(context) }
     var input by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
     var verifying by remember { mutableStateOf(false) }
     var verifySuccess by remember { mutableStateOf(false) }
+    var pendingExpireAt by remember { mutableStateOf(0L) }
     var stageText by remember { mutableStateOf("正在验证") }
     var inputFocused by remember { mutableStateOf(false) }
     val progress = remember { Animatable(0f) }
@@ -130,7 +222,7 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
                 if (label != "完成") delay(if (label == "正在解密功能") 150 else 100)
             }
             delay(150)
-            onUnlocked()
+            onUnlocked(pendingExpireAt)
         } else {
             stageText = "正在验证"
             progress.animateTo(0.5f, animationSpec = tween(600, easing = FastOutSlowInEasing))
@@ -149,9 +241,11 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
         scope.launch {
             checking = true
             delay(30)
-            val ok = code.length == 8 && AdvancedGate.verify(deviceCode, code)
+            val result = if (code.length == 8) AdvancedGate.verify(deviceCode, code)
+            else AdvancedGate.GateResult(false)
+            pendingExpireAt = result.expireAtMillis
             checking = false
-            verifySuccess = ok
+            verifySuccess = result.valid
             verifying = true
         }
     }

@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import app.pwhs.olucc.CarToolsApp
-import app.pwhs.olucc.car.AdvancedGate
 import app.pwhs.olucc.car.advanced.AdvancedKeepAliveService
 
 /**
@@ -60,7 +59,6 @@ object AppModeController {
             setOpenHcComponents(app, enabled = true)
             tools?.syncForMode(mode)
         } else {
-            AdvancedGate.reset()
             tools?.syncForMode(mode)
             runCatching { app.stopService(Intent(app, AdvancedKeepAliveService::class.java)) }
             setAdvancedComponents(app, enabled = false)
