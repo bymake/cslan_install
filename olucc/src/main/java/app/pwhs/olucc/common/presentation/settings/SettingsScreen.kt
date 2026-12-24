@@ -41,7 +41,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
@@ -525,37 +527,45 @@ private fun AdvancedModeDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+        ),
+    ) {
         Surface(
             modifier = Modifier
                 .padding(horizontal = 20.dp)
-                .widthIn(max = 320.dp)
+                .widthIn(max = 360.dp)
                 .fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(22.dp),
             colors = SurfaceDefaults.colors(
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ),
         ) {
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
                 Text(
                     text = "打开高级模式",
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spacer(Modifier.height(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AppleButtonSurface(
                         onClick = onDismiss,
                         primary = false,
-                        modifier = Modifier.weight(1f).height(40.dp),
-                        shape = RoundedCornerShape(11.dp),
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "否",
-                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp),
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -563,13 +573,13 @@ private fun AdvancedModeDialog(
                     AppleButtonSurface(
                         onClick = onConfirm,
                         primary = true,
-                        modifier = Modifier.weight(1f).height(40.dp),
-                        shape = RoundedCornerShape(11.dp),
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "是",
-                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp),
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimary,
                         )
