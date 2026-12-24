@@ -20,6 +20,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.tv.material3.MaterialTheme
 import app.pwhs.olucc.common.AppRoute
 import app.pwhs.olucc.common.CompactShell
+import app.pwhs.olucc.common.switchTab
+import app.pwhs.olucc.car.AdvancedGate
 import app.pwhs.olucc.common.mode.AppMode
 import app.pwhs.olucc.common.mode.AppModeController
 import app.pwhs.olucc.common.mode.AppModeStore
@@ -45,6 +47,7 @@ fun OluccApp(
 ) {
     val context = LocalContext.current
     var showModeSwitch by remember { mutableStateOf(false) }
+    var advancedMenuVisible by remember { mutableStateOf(AdvancedGate.isMenuVisible(context)) }
 
     // 设置页切换模式：全屏显示选择页，避免被紧凑底栏和缩放后的内容区挤压。
     if (showModeSwitch) {
@@ -100,8 +103,13 @@ fun OluccApp(
                     navController = navController,
                     currentRoute = currentRoute,
                     phoneMode = mode == AppMode.PHONE,
-                    showAdvanced = mode.hasAdvanced,
+                    showAdvanced = mode.hasAdvanced && advancedMenuVisible,
                     onRequestModeSwitch = { showModeSwitch = true },
+                    onEnableAdvanced = {
+                        AdvancedGate.enableMenu(context)
+                        advancedMenuVisible = true
+                        navController.switchTab(AppRoute.ADVANCED)
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {

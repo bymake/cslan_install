@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -39,10 +41,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
+import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import app.pwhs.olucc.R
 import app.pwhs.olucc.LocalTvCompactLayout
@@ -94,9 +98,13 @@ private const val REPO_URL = "极致玩家俱乐部 重构 QQ 133205"
 fun SettingsScreen(
     modifier: Modifier = Modifier,
     onRequestModeSwitch: (() -> Unit)? = null,
+    onEnableAdvanced: (() -> Unit)? = null,
 ) {
     var showLanguageScreen by remember { mutableStateOf(false) }
     var showInstallOptions by remember { mutableStateOf(false) }
+    var advancedTapCount by remember { mutableStateOf(0) }
+    var lastAdvancedTapAt by remember { mutableStateOf(0L) }
+    var showAdvancedDialog by remember { mutableStateOf(false) }
 
     if (showLanguageScreen) {
         LanguageScreen(onBack = { showLanguageScreen = false })
@@ -362,7 +370,18 @@ fun SettingsScreen(
         // ── Project ──────────────────────────────────────────────────────────
         item { SectionHeader(stringResource(R.string.tv_settings_section_project), Icons.Default.Info) }
         item {
-            SettingsCard(onClick = {}) {
+            SettingsCard(onClick = {
+                if (currentMode == AppMode.CAR && onEnableAdvanced != null) {
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastAdvancedTapAt > 1500L) advancedTapCount = 0
+                    lastAdvancedTapAt = now
+                    advancedTapCount += 1
+                    if (advancedTapCount >= 8) {
+                        advancedTapCount = 0
+                        showAdvancedDialog = true
+                    }
+                }
+            }) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         stringResource(R.string.tv_settings_open_source_title),
@@ -483,6 +502,77 @@ fun SettingsScreen(
                                 modifier = Modifier.padding(top = if (compact) 2.dp else 6.dp),
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAdvancedDialog) {
+        AdvancedModeDialog(
+            onDismiss = { showAdvancedDialog = false },
+            onConfirm = {
+                showAdvancedDialog = false
+                onEnableAdvanced?.invoke()
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun AdvancedModeDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .padding(horizontal = 20.dp)
+                .widthIn(max = 320.dp)
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = SurfaceDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        ) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
+                Text(
+                    text = "打开高级模式",
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AppleButtonSurface(
+                        onClick = onDismiss,
+                        primary = false,
+                        modifier = Modifier.weight(1f).height(40.dp),
+                        shape = RoundedCornerShape(11.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "否",
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    AppleButtonSurface(
+                        onClick = onConfirm,
+                        primary = true,
+                        modifier = Modifier.weight(1f).height(40.dp),
+                        shape = RoundedCornerShape(11.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "是",
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
                     }
                 }
             }

@@ -64,6 +64,7 @@ object AdvancedGate {
     private const val PREFS = "advanced_gate"
     private const val KEY_UNLOCK_UNTIL = "unlock_until"
     private const val KEY_FALLBACK_DEVICE_CODE = "fallback_device_code"
+    private const val KEY_MENU_VISIBLE = "menu_visible"
     private const val EPOCH_2000_UTC_MS = 946684800000L
     private const val DAY_MS = 86_400_000L
 
@@ -83,6 +84,13 @@ object AdvancedGate {
 
     fun unlock(context: Context, expireAtMillis: Long) {
         prefs(context).edit().putLong(KEY_UNLOCK_UNTIL, expireAtMillis).apply()
+    }
+
+    fun isMenuVisible(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_MENU_VISIBLE, false)
+
+    fun enableMenu(context: Context) {
+        prefs(context).edit().putBoolean(KEY_MENU_VISIBLE, true).apply()
     }
 
     /** 剩余有效天数，按自然日计算，到期当天显示 1 天，最多显示 999 天。 */

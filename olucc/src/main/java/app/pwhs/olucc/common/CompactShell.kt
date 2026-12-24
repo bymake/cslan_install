@@ -44,6 +44,7 @@ internal fun CompactShell(
     phoneMode: Boolean,
     showAdvanced: Boolean,
     onRequestModeSwitch: () -> Unit,
+    onEnableAdvanced: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize()) {
@@ -51,8 +52,8 @@ internal fun CompactShell(
             CompactNavHost(
                 navController = navController,
                 phoneMode = phoneMode,
-                showAdvanced = showAdvanced,
                 onRequestModeSwitch = onRequestModeSwitch,
+                onEnableAdvanced = onEnableAdvanced,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -70,8 +71,8 @@ internal fun CompactShell(
 private fun CompactNavHost(
     navController: NavHostController,
     phoneMode: Boolean,
-    showAdvanced: Boolean,
     onRequestModeSwitch: () -> Unit,
+    onEnableAdvanced: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     NavHost(
@@ -91,11 +92,10 @@ private fun CompactNavHost(
             SettingsScreen(
                 modifier = Modifier.fillMaxSize(),
                 onRequestModeSwitch = onRequestModeSwitch,
+                onEnableAdvanced = onEnableAdvanced,
             )
         }
-        if (showAdvanced) {
-            composable(AppRoute.ADVANCED) { AdvancedGateScreen(modifier = Modifier.fillMaxSize()) }
-        }
+        composable(AppRoute.ADVANCED) { AdvancedGateScreen(modifier = Modifier.fillMaxSize()) }
     }
 }
 

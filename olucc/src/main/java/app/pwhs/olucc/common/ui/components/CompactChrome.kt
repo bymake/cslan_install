@@ -37,7 +37,7 @@ fun CompactPageHeader(
     ) {
         Row(
             modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Bottom,
         ) {
             Text(
                 text = title,
@@ -49,8 +49,7 @@ fun CompactPageHeader(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = suffix,
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
