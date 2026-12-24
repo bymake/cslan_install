@@ -537,35 +537,35 @@ private fun AdvancedModeDialog(
         Surface(
             modifier = Modifier
                 .padding(horizontal = 20.dp)
-                .widthIn(max = 360.dp)
+                .widthIn(max = 420.dp)
                 .fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(26.dp),
             colors = SurfaceDefaults.colors(
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ),
         ) {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
+            Column(Modifier.padding(horizontal = 26.dp, vertical = 26.dp)) {
                 Text(
                     text = "打开高级模式",
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 21.sp, lineHeight = 27.sp),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Spacer(Modifier.height(24.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     AppleButtonSurface(
                         onClick = onDismiss,
                         primary = false,
-                        modifier = Modifier.weight(1f).height(44.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).height(54.dp),
+                        shape = RoundedCornerShape(15.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "否",
-                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp),
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 17.sp, lineHeight = 22.sp),
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -573,13 +573,13 @@ private fun AdvancedModeDialog(
                     AppleButtonSurface(
                         onClick = onConfirm,
                         primary = true,
-                        modifier = Modifier.weight(1f).height(44.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).height(54.dp),
+                        shape = RoundedCornerShape(15.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "是",
-                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp),
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 17.sp, lineHeight = 22.sp),
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimary,
                         )
