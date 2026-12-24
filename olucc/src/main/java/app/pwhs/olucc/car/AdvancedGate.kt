@@ -106,30 +106,41 @@ fun AdvancedGateScreen(modifier: Modifier = Modifier) {
 private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
     val deviceCode = remember { AdvancedGate.newDeviceCode() }
     var input by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
     var verifying by remember { mutableStateOf(false) }
+    var verifySuccess by remember { mutableStateOf(false) }
     var stageText by remember { mutableStateOf("正在验证") }
     var inputFocused by remember { mutableStateOf(false) }
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(verifying) {
+    LaunchedEffect(verifying, verifySuccess) {
         if (!verifying) return@LaunchedEffect
         progress.snapTo(0f)
-        val steps = listOf(
-            Triple("正在验证", 0.25f, 400),
-            Triple("验证成功", 0.40f, 300),
-            Triple("正在解密功能", 0.90f, 1500),
-            Triple("完成", 1f, 250),
-        )
-        for ((label, target, duration) in steps) {
-            stageText = label
-            progress.animateTo(target, animationSpec = tween(duration, easing = FastOutSlowInEasing))
-            if (label != "完成") delay(if (label == "正在解密功能") 150 else 100)
+        if (verifySuccess) {
+            val steps = listOf(
+                Triple("正在验证", 0.25f, 400),
+                Triple("验证成功", 0.40f, 300),
+                Triple("正在解密功能", 0.90f, 1500),
+                Triple("完成", 1f, 250),
+            )
+            for ((label, target, duration) in steps) {
+                stageText = label
+                progress.animateTo(target, animationSpec = tween(duration, easing = FastOutSlowInEasing))
+                if (label != "完成") delay(if (label == "正在解密功能") 150 else 100)
+            }
+            delay(150)
+            onUnlocked()
+        } else {
+            stageText = "正在验证"
+            progress.animateTo(0.5f, animationSpec = tween(600, easing = FastOutSlowInEasing))
+            delay(180)
+            stageText = "验证错误"
+            progress.animateTo(1f, animationSpec = tween(600, easing = FastOutSlowInEasing))
+            delay(450)
+            input = ""
+            verifying = false
         }
-        delay(150)
-        onUnlocked()
     }
 
     fun submit() {
@@ -138,20 +149,10 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
         scope.launch {
             checking = true
             delay(30)
-            if (code.length != 8) {
-                error = "请输入 8 位验证码"
-                checking = false
-                return@launch
-            }
-            if (AdvancedGate.verify(deviceCode, code)) {
-                error = ""
-                checking = false
-                verifying = true
-            } else {
-                error = "验证码错误，请重新输入"
-                input = ""
-                checking = false
-            }
+            val ok = code.length == 8 && AdvancedGate.verify(deviceCode, code)
+            checking = false
+            verifySuccess = ok
+            verifying = true
         }
     }
 
@@ -212,7 +213,8 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
                     Text(
                         text = stageText,
                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = if (stageText == "验证错误") MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(Modifier.height(8.dp))
                     val fraction = progress.value.coerceIn(0f, 1f)
@@ -228,7 +230,10 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
                                 .fillMaxWidth(fraction)
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(MaterialTheme.colorScheme.primary),
+                                .background(
+                                    if (stageText == "验证错误") MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.primary
+                                ),
                         )
                     }
                     Spacer(Modifier.height(4.dp))
@@ -296,7 +301,6 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
                                 input = raw.uppercase(Locale.ROOT)
                                     .filter { it in 'A'..'Z' || it in '0'..'9' }
                                     .take(8)
-                                error = ""
                             },
                             singleLine = true,
                             textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.primary),
@@ -311,14 +315,6 @@ private fun AdvancedGateView(modifier: Modifier, onUnlocked: () -> Unit) {
                                 .matchParentSize()
                                 .alpha(0f)
                                 .onFocusChanged { inputFocused = it.isFocused },
-                        )
-                    }
-                    if (error.isNotBlank()) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = error,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                            color = MaterialTheme.colorScheme.error,
                         )
                     }
                     Spacer(Modifier.height(12.dp))
