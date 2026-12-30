@@ -2,7 +2,9 @@ package app.pwhs.olucc.car.advanced
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
@@ -26,10 +28,6 @@ class WheelKeyAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        if (AppModeStore.saved(this) != AppMode.CAR) {
-            instance = null
-            return
-        }
         // 任一异常都会导致系统判定绑定失败并关闭无障碍开关，因此整段捕获。
         runCatching {
             // flags 清除触摸探索(4)，置按键过滤(0x20)与无障碍按钮(0x40)；
@@ -206,43 +204,47 @@ class WheelKeyAccessibilityService : AccessibilityService() {
             return service.dispatchGesture(gesture, null, null)
         }
 
-        /** 本 APK 的按键通道是否已在系统里启用（AccessibilityManager 启用列表为准，Settings.Secure 作为补充）。 */
-        fun isEnabled(ctx: Context): Boolean {
-            val target = android.content.ComponentName(ctx, WheelKeyAccessibilityService::class.java)
-            runCatching {
-                val am = ctx.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
-                val list = am?.getEnabledAccessibilityServiceList(
-                    android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK,
-                ).orEmpty()
-                for (info in list) {
-                    val si = info.resolveInfo?.serviceInfo ?: continue
-                    if (si.packageName == target.packageName && si.name == target.className) return true
-                }
-            }
-            return runCatching {
-                Settings.Secure.getString(
-                    ctx.contentResolver,
-                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                ).orEmpty().contains("${ctx.packageName}/")
-            }.getOrDefault(false)
-        }
+        /** 按键通道是否真正已连接：只有绑定成功后才能在 onKeyEvent 收到按键。 */
+        fun isEnabled(ctx: Context): Boolean = instance != null
 
         /**
-         * 尝试自动把本应用无障碍服务补进系统启用列表（需要 WRITE_SECURE_SETTINGS 权限，
-         * 调试版可用 `adb shell pm grant app.pwhs.universalinstaller android.permission.WRITE_SECURE_SETTINGS`
-         * 授权一次）。车机重启后系统可能清掉第三方无障碍开关，靠它自动恢复。
+         * 尝试把本应用无障碍服务写入系统启用列表（需要 WRITE_SECURE_SETTINGS）。
+         * 平台签名安装后该权限自动授予，这里用于车机启动 / 安装后自动补齐按键通道。
          */
         fun ensureEnabled(ctx: Context): Boolean {
             if (isEnabled(ctx)) return true
             val app = ctx.applicationContext
-            val comp = android.content.ComponentName(app, WheelKeyAccessibilityService::class.java)
+            val comp = ComponentName(app, WheelKeyAccessibilityService::class.java)
             val flat = comp.flattenToString()
+            val short = comp.flattenToShortString()
+            // 服务清单默认 enabled=false，先确保组件本身已启用
+            runCatching {
+                val pm = app.packageManager
+                if (pm.getComponentEnabledSetting(comp) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                    pm.setComponentEnabledSetting(
+                        comp,
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        PackageManager.DONT_KILL_APP,
+                    )
+                }
+            }
+            val cur = runCatching {
+                Settings.Secure.getString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            }.getOrNull().orEmpty()
+            if (cur.split(':').any { it == flat || it == short }) return true
+            return writeEnabledServices(app, flat)
+        }
+
+        private fun writeEnabledServices(app: Context, flat: String): Boolean {
             val resolver = app.contentResolver
+            val comp = ComponentName(app, WheelKeyAccessibilityService::class.java)
+            val short = comp.flattenToShortString()
+            val full = "${app.packageName}/${WheelKeyAccessibilityService::class.java.name}"
             val cur = runCatching {
                 Settings.Secure.getString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             }.getOrNull().orEmpty()
             val parts = cur.split(':')
-                .filter { it.isNotBlank() && it != flat && it != "${app.packageName}/${WheelKeyAccessibilityService::class.java.name}" }
+                .filter { it.isNotBlank() && it != flat && it != short && it != full }
                 .toMutableList()
             parts.add(flat)
             val okString = runCatching {

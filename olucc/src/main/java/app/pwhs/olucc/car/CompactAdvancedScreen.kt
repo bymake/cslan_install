@@ -183,6 +183,9 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                 if (!enabled) {
                     mediaTakeover = false
                     customForwardEnabled = false
+                } else {
+                    mediaTakeover = AdvancedPrefs.mediaTakeover(context)
+                    customForwardEnabled = AdvancedPrefs.customForwardEnabled(context)
                 }
             }
             delay(1000)
