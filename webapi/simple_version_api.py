@@ -37,7 +37,7 @@ PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "https://api.olucc.com").rst
 APK_PATH = Path(
     os.environ.get(
         "APK_PATH",
-        str(BASE_DIR / "olucc-install-car-tv-v1.22.7-gate25-platform.apk"),
+        str(BASE_DIR / "public" / "olucc-install-car-tv-v1.22.7-gate25-platform.apk"),
     )
 )
 HOST = os.environ.get("HOST", "127.0.0.1")

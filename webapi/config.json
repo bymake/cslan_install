@@ -13,11 +13,11 @@
   },
   "app_version": {
     "packageName": "app.pwhs.universalinstaller",
-    "versionName": "1.20.0",
-    "versionCode": 2100,
-    "file": "../build/olucc-install-car-tv-v1.20.0.apk",
-    "changelog": "1.20.0：三种模式设置页统一在「关于」检查更新；版本服务地址编译期固定为 https://api.olucc.com/，不再使用 api_base 配置；电视版选中间距修正",
-    "publishedAt": "2026-12-22"
+    "versionName": "1.22.7",
+    "versionCode": 2109,
+    "file": "public/olucc-install-car-tv-v1.22.7-gate25-platform.apk",
+    "changelog": "1.22.7：修复安装页无网络后无法恢复 Wi-Fi、二维码地址不刷新的问题；平台签名版无网络时可自动尝试恢复 Wi-Fi",
+    "publishedAt": "2026-12-31"
   },
   "users": [
     {

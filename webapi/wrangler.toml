@@ -1,0 +1,20 @@
+name = "olucc-version-api"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+# public/ 下的 APK 作为静态资源随 Worker 一起部署
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+PACKAGE_NAME = "app.pwhs.universalinstaller"
+VERSION_NAME = "1.22.7"
+VERSION_CODE = "2109"
+APK_FILE = "olucc-install-car-tv-v1.22.7-gate25-platform.apk"
+# 留空时自动使用请求域名，例如 https://api.olucc.com
+PUBLIC_BASE_URL = ""
+CHANGELOG = "1.22.7：修复安装页无网络后无法恢复 Wi-Fi、二维码地址不刷新的问题；平台签名版无网络时可自动尝试恢复 Wi-Fi"
+PUBLISHED_AT = "2026-12-31"
