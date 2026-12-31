@@ -72,9 +72,11 @@ object WheelCustomApp {
         }
     }
 
-    /** 微信键映射是否真正生效：开关开启且已选择目标应用。关闭时不参与原有映射逻辑。 */
+    /** 微信键映射是否真正生效：接管媒体键开启 + 映射开关开启 + 已选择目标应用。 */
     fun isWeChatMappingActive(context: Context): Boolean =
-        AdvancedPrefs.wechatForwardEnabled(context) && selectedWeChatPackage(context).isNotBlank()
+        AdvancedPrefs.mediaTakeover(context) &&
+            AdvancedPrefs.wechatForwardEnabled(context) &&
+            selectedWeChatPackage(context).isNotBlank()
 
     fun launchPackage(context: Context, packageName: String): Boolean = runCatching {
         val app = context.applicationContext
@@ -87,10 +89,10 @@ object WheelCustomApp {
         Log.w(TAG, "打开应用 $packageName 失败：${it.javaClass.simpleName}: ${it.message}")
     }.getOrDefault(false)
 
-    /** 188 微信键：映射开启时打开选定应用；关闭时沿用原有逻辑直接打开微信。 */
+    /** 188 微信键：接管媒体键且映射开启时打开选定应用；否则沿用原有逻辑直接打开微信。 */
     fun triggerWeChatKey(context: Context, source: String): String {
         val app = context.applicationContext
-        if (AdvancedPrefs.wechatForwardEnabled(app)) {
+        if (AdvancedPrefs.mediaTakeover(app) && AdvancedPrefs.wechatForwardEnabled(app)) {
             return triggerWeChatMapping(app, source) ?: "188 微信键映射未选择应用"
         }
         val pm = app.packageManager
@@ -118,6 +120,7 @@ object WheelCustomApp {
     /** 物理微信键（188）映射：仅在开关开启且已选择应用时生效，返回 null 表示不参与原有流程。 */
     fun triggerWeChatMapping(context: Context, source: String): String? {
         val app = context.applicationContext
+        if (!AdvancedPrefs.mediaTakeover(app)) return null
         if (!AdvancedPrefs.wechatForwardEnabled(app)) return null
         val pkg = selectedWeChatPackage(app)
         if (pkg.isBlank()) return "188 微信键映射未选择应用"
@@ -168,9 +171,13 @@ object WheelCustomApp {
             if (now - lastTriggerAt < KEY_DEBOUNCE_MS) return "189 按键已忽略（去抖）"
             lastTriggerAt = now
         }
+        if (!AdvancedPrefs.mediaTakeover(app)) {
+            Log.i(TAG, "189 未开启接管媒体键，不执行映射 source=$source")
+            return "189 请先开启接管媒体键"
+        }
         if (!AdvancedPrefs.customForwardEnabled(app)) {
-            Log.i(TAG, "189 自定义键未开启转发，忽略 source=$source")
-            return "189 未开启转发"
+            Log.i(TAG, "189 星号键未开启映射，忽略 source=$source")
+            return "189 未开启星号键映射"
         }
         val pkg = selectedPackage(app)
         if (pkg.isBlank()) {

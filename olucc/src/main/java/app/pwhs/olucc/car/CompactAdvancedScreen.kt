@@ -105,9 +105,10 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
     // 功能 01：方向盘
     val initialKeyChannelOn = WheelKeyAccessibilityService.isEnabled(context)
     var keyChannelOn by remember { mutableStateOf(initialKeyChannelOn) }
-    var mediaTakeover by remember { mutableStateOf(AdvancedPrefs.mediaTakeover(context) && initialKeyChannelOn) }
+    val initialTakeover = AdvancedPrefs.mediaTakeover(context) && initialKeyChannelOn
+    var mediaTakeover by remember { mutableStateOf(initialTakeover) }
     val forwardEnabled by remember { mutableStateOf(AdvancedPrefs.forwardEnabled(context)) }
-    var customForwardEnabled by remember { mutableStateOf(AdvancedPrefs.customForwardEnabled(context) && initialKeyChannelOn) }
+    var customForwardEnabled by remember { mutableStateOf(AdvancedPrefs.customForwardEnabled(context) && initialTakeover) }
     var customTarget by remember { mutableStateOf(AdvancedPrefs.customTarget(context)) }
     var customAppPackage by remember { mutableStateOf(WheelCustomApp.selectedPackage(context)) }
     var customAppLabel by remember {
@@ -120,7 +121,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
     // 微信键映射（188）：开关开启且已选应用时映射到目标应用；关闭时不参与原有微信键逻辑
     val storedWeChatTarget = AdvancedPrefs.wechatTarget(context)
     var wechatForwardEnabled by remember {
-        mutableStateOf(AdvancedPrefs.wechatForwardEnabled(context) && initialKeyChannelOn)
+        mutableStateOf(AdvancedPrefs.wechatForwardEnabled(context) && initialTakeover)
     }
     var wechatTarget by remember { mutableStateOf(storedWeChatTarget) }
     var wechatAppPackage by remember {
@@ -187,6 +188,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
     var carPlayTakeoverEnabled by remember { mutableStateOf(AdvancedPrefs.carPlayTakeoverEnabled(context)) }
     // HiCar（内置 OpenHC）：系统下方的滑动开关；只开关 HiCar，不自动跳转界面
     var hiCarEnabled by remember { mutableStateOf(AdvancedPrefs.hiCarEnabled(context)) }
+    var networkDebugEndpoint by remember { mutableStateOf(NetworkDebug.endpoint()) }
 
     fun friendlyError(err: Throwable?): String =
         err?.message.orEmpty().ifBlank { err?.javaClass?.simpleName ?: "未知错误" }
@@ -246,6 +248,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                 customForwardEnabled = false
                 wechatForwardEnabled = false
             }
+            networkDebugEndpoint = if (networkDebugEnabled) NetworkDebug.endpoint() else ""
             delay(2000)
         }
     }
@@ -274,12 +277,12 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             title = when (mode) {
                 "autostart" -> "选择自启动应用"
                 "wechat" -> "选择微信键映射应用"
-                else -> "选择 *键映射应用"
+                else -> "选择星号键映射应用"
             },
             subtitle = when (mode) {
                 "autostart" -> "仅显示用户安装的应用；开机自动打开该应用"
                 "wechat" -> "仅显示用户安装的应用；微信键映射开启后按 188 微信键打开该应用"
-                else -> "仅显示用户安装的应用；选择后按方向盘 *键打开该应用"
+                else -> "仅显示用户安装的应用；选择后按方向盘星号键打开该应用"
             },
             onSelect = { app ->
                 when (mode) {
@@ -306,12 +309,16 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                         customAppLabel = app.label
                         val channelOn = WheelKeyAccessibilityService.isEnabled(context)
                         keyChannelOn = channelOn
-                        customForwardEnabled = channelOn
+                        val ready = channelOn && mediaTakeover
+                        customForwardEnabled = ready
                         customTarget = "pkg:${app.packageName}"
                         AdvancedPrefs.saveCustomApp(context, app.packageName, app.label)
                         persistWheel()
-                        message = if (channelOn) "*键映射已设为：${app.label}（按方向盘 *键打开）"
-                        else "*键映射已设为：${app.label}（按键通道未开启，未启用转发）"
+                        message = when {
+                            ready -> "星号键映射已设为：${app.label}（按方向盘星号键打开）"
+                            !mediaTakeover -> "星号键映射已设为：${app.label}（请先开启接管媒体键）"
+                            else -> "星号键映射已设为：${app.label}（按键通道未开启，未启用转发）"
+                        }
                     }
                 }
                 pickerMode = null
@@ -324,6 +331,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
         )
     }
 
+    val mappingSwitchEnabled = mediaTakeover && keyChannelOn
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -340,7 +348,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             contentPadding = PaddingValues(top = 2.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item { SectionTitle(code = "01", title = "方向盘", caption = "媒体键 · 快捷键") }
+            item { SectionTitle(code = "01", title = "方向盘") }
             item {
                 SectionCard("媒体键与快捷键") {
                     SwitchRow("接管媒体键", mediaTakeover) {
@@ -398,38 +406,20 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                 WheelCustomApp.triggerWeChatKey(context, "ui-button")
                             }
                         }, enabled = !busy, compact = true, primary = false, modifier = Modifier.weight(1f))
-                        AdvButton("*键映射", {
-                            pickerMode = "custom"
+                        AdvButton("星号键", {
+                            runAction("星号键") {
+                                WheelCustomApp.triggerCustomKey(context, "ui-button")
+                            }
                         }, enabled = !busy, compact = true, primary = false, modifier = Modifier.weight(1f))
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Ranger 国产 游骑侠 专用功能",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    SwitchRow("转发 *键映射", customForwardEnabled) {
-                        if (it) {
-                            val channelOn = WheelKeyAccessibilityService.isEnabled(context)
-                            keyChannelOn = channelOn
-                            if (!channelOn) {
-                                customForwardEnabled = true
-                                message = "按键通道未开启，无法开启 *键映射：请先开启无障碍权限"
-                                scope.launch {
-                                    delay(260)
-                                    customForwardEnabled = false
-                                }
-                                return@SwitchRow
-                            }
-                        }
-                        customForwardEnabled = it
-                        persistWheel()
-                        message = if (it) "*键映射转发已开启" else "*键映射转发已关闭"
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            "*键映射",
+                            "星号键映射",
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -444,38 +434,30 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                    }
-                    Spacer(Modifier.height(7.dp))
-                    SwitchRow("微信键映射", wechatForwardEnabled) { on ->
-                        if (on) {
-                            val channelOn = WheelKeyAccessibilityService.isEnabled(context)
-                            keyChannelOn = channelOn
-                            if (!channelOn) {
-                                wechatForwardEnabled = true
-                                message = "按键通道未开启，无法开启微信键映射：请先开启无障碍权限"
-                                scope.launch {
-                                    delay(260)
-                                    wechatForwardEnabled = false
+                        TouchSwitch(
+                            checked = customForwardEnabled && mappingSwitchEnabled,
+                            enabled = mappingSwitchEnabled,
+                            onCheckedChange = { on ->
+                                val channelOn = WheelKeyAccessibilityService.isEnabled(context)
+                                keyChannelOn = channelOn
+                                if (on && !(mediaTakeover && channelOn)) {
+                                    message = if (!mediaTakeover) "请先开启接管媒体键"
+                                    else "按键通道未开启：请先开启无障碍权限"
+                                } else {
+                                    customForwardEnabled = on
+                                    persistWheel()
+                                    message = if (on) "星号键映射已开启" else "星号键映射已关闭"
                                 }
-                                return@SwitchRow
-                            }
-                            if (wechatAppPackage.isBlank()) {
-                                wechatForwardEnabled = true
-                                message = "请先选择微信键映射应用"
-                                scope.launch {
-                                    delay(260)
-                                    wechatForwardEnabled = false
-                                }
-                                return@SwitchRow
-                            }
-                        }
-                        wechatForwardEnabled = on
-                        persistWheel()
-                        message = if (on) "微信键映射已开启：${wechatAppLabel.ifBlank { wechatAppPackage }}"
-                        else "微信键映射已关闭（不参与原有微信键逻辑）"
+                            },
+                            compact = true,
+                        )
                     }
-                    Spacer(Modifier.height(3.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.height(5.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             "微信键映射",
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
@@ -492,6 +474,26 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
+                        TouchSwitch(
+                            checked = wechatForwardEnabled && mappingSwitchEnabled,
+                            enabled = mappingSwitchEnabled,
+                            onCheckedChange = { on ->
+                                val channelOn = WheelKeyAccessibilityService.isEnabled(context)
+                                keyChannelOn = channelOn
+                                if (on && !(mediaTakeover && channelOn)) {
+                                    message = if (!mediaTakeover) "请先开启接管媒体键"
+                                    else "按键通道未开启：请先开启无障碍权限"
+                                } else if (on && wechatAppPackage.isBlank()) {
+                                    message = "请先选择微信键映射应用"
+                                } else {
+                                    wechatForwardEnabled = on
+                                    persistWheel()
+                                    message = if (on) "微信键映射已开启：${wechatAppLabel.ifBlank { wechatAppPackage }}"
+                                    else "微信键映射已关闭（不参与原有微信键逻辑）"
+                                }
+                            },
+                            compact = true,
+                        )
                     }
                     Spacer(Modifier.height(7.dp))
                     AdvButton("保存方向盘配置", {
@@ -503,9 +505,9 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                 }
             }
 
-            item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · 自动加热") }
+            item { SectionTitle(code = "02", title = "座椅加热") }
             item {
-                SectionCard("转速联动") {
+                SectionCard("远程启动加热联动") {
                     SeatHeatBlock(
                         title = "主驾座椅加热",
                         enabled = engineHeatEnabled,
@@ -549,7 +551,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                     )
                 }
             }
-                item { SectionTitle(code = "03", title = "自启动", caption = "开机自动打开应用") }
+                item { SectionTitle(code = "03", title = "自启动") }
                 item {
                     SectionCard("自启动应用") {
                         autoStartRules.forEachIndexed { idx, rule ->
@@ -642,13 +644,18 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                             }
                         }
                         Spacer(Modifier.height(5.dp))
-                        StatusSwitchRow("网络调试", networkDebugEnabled) { on ->
+                        StatusSwitchRow(
+                            label = "网络调试",
+                            checked = networkDebugEnabled,
+                            extra = if (networkDebugEnabled && networkDebugEndpoint.isNotBlank()) "  $networkDebugEndpoint" else "",
+                        ) { on ->
                             networkDebugEnabled = on
                             AdvancedPrefs.setNetworkDebugEnabled(context, on)
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) {
                                     runCatching { NetworkDebug.apply(context, on) }
                                 }
+                                networkDebugEndpoint = if (on) NetworkDebug.endpoint() else ""
                                 message = result.fold(
                                     onSuccess = {
                                         if (on) "网络调试已开启（ADB TCP 5555）" else "网络调试已关闭"
@@ -681,29 +688,51 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                             }
                         }
                         Spacer(Modifier.height(5.dp))
-                        StatusSwitchRow("Hicar支持", hiCarEnabled) { on ->
-                            hiCarEnabled = on
-                            if (on) {
-                                app.pwhs.olucc.car.advanced.HiCarBridge.enable(context)
-                                message = "HiCar 已开启"
-                            } else {
-                                app.pwhs.olucc.car.advanced.HiCarBridge.disable(context)
-                                message = "HiCar 已关闭"
-                            }
-                        }
-                        if (hiCarEnabled) {
-                            Spacer(Modifier.height(6.dp))
-                            AdvButton(
-                                "打开 HiCar 连接界面",
-                                {
-                                    app.pwhs.olucc.car.advanced.HiCarBridge.openUi(context)
-                                    message = "已打开 HiCar 连接界面"
-                                },
-                                enabled = !busy,
-                                compact = true,
-                                primary = false,
+                        Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                            )
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "Hicar支持",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TouchSwitch(
+                                    checked = hiCarEnabled,
+                                    onCheckedChange = { on ->
+                                        hiCarEnabled = on
+                                        if (on) {
+                                            app.pwhs.olucc.car.advanced.HiCarBridge.enable(context)
+                                            message = "HiCar 已开启"
+                                        } else {
+                                            app.pwhs.olucc.car.advanced.HiCarBridge.disable(context)
+                                            message = "HiCar 已关闭"
+                                        }
+                                    },
+                                    compact = true,
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "当前状态：${if (hiCarEnabled) "已开启" else "已关闭"}",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
+                                    color = if (hiCarEnabled) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                )
+                                if (hiCarEnabled) {
+                                    Spacer(Modifier.width(8.dp))
+                                    InlineButton(
+                                        "打开 HiCar 连接界面",
+                                        {
+                                            app.pwhs.olucc.car.advanced.HiCarBridge.openUi(context)
+                                            message = "已打开 HiCar 连接界面"
+                                        },
+                                        enabled = !busy,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
