@@ -102,7 +102,7 @@ internal class LocalAdbRunner(context: Context, private val helper: AdbHelper, p
             AdbSwitchResult.FAILED
         }
 
-    private companion object {
+    internal companion object {
         const val LOCALHOST = "127.0.0.1"
         const val PORT = 5555
         const val CONNECT_TIMEOUT_MS = 2_000

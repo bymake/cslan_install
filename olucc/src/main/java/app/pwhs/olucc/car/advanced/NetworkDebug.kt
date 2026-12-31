@@ -16,7 +16,8 @@ object NetworkDebug {
     private const val TAG = "CarTools"
     private const val TCP_PORT = 5555
 
-    fun apply(context: Context, enabled: Boolean) {
+    /** 开/关网络调试；返回“开启时 5555 是否真实可连 / 关闭时是否执行成功”。 */
+    fun apply(context: Context, enabled: Boolean): Boolean {
         val app = context.applicationContext
         val resolver = app.contentResolver
         if (enabled) {
@@ -25,18 +26,43 @@ object NetworkDebug {
             if (AdvancedPrefs.networkDebugPrevAdbEnabled(app) == null) {
                 AdvancedPrefs.setNetworkDebugPrevAdbEnabled(app, previous)
             }
-            Settings.Global.putInt(resolver, Settings.Global.ADB_ENABLED, 1)
+            // 旧实现里 putInt 和 setprop 是分开容错的：没有 WRITE_SECURE_SETTINGS 时 putInt 会失败，
+            // 但仍然要继续 setprop 打开 5555，不能因为前者失败就中断整个网络调试。
+            runCatching { Settings.Global.putInt(resolver, Settings.Global.ADB_ENABLED, 1) }
+                .onFailure { Log.w(TAG, "设置 ADB_ENABLED 失败：${it.javaClass.simpleName}: ${it.message}") }
             execShell("setprop persist.adb.tcp.port $TCP_PORT; setprop service.adb.tcp.port $TCP_PORT; setprop ctl.restart adbd")
-            Log.i(TAG, "网络调试已开启：adbd TCP $TCP_PORT")
+            val listening = waitUntilListening()
+            Log.i(TAG, "网络调试已开启：adbd TCP $TCP_PORT，监听=$listening")
+            return listening
         } else {
             val previous = AdvancedPrefs.networkDebugPrevAdbEnabled(app)
             if (previous != null) {
-                Settings.Global.putInt(resolver, Settings.Global.ADB_ENABLED, previous)
+                runCatching { Settings.Global.putInt(resolver, Settings.Global.ADB_ENABLED, previous) }
+                    .onFailure { Log.w(TAG, "恢复 ADB_ENABLED 失败：${it.javaClass.simpleName}: ${it.message}") }
                 AdvancedPrefs.setNetworkDebugPrevAdbEnabled(app, null)
             }
             execShell("setprop persist.adb.tcp.port -1; setprop service.adb.tcp.port -1; setprop ctl.restart adbd")
             Log.i(TAG, "网络调试已关闭：已撤销 adbd TCP $TCP_PORT")
+            return true
         }
+    }
+
+    /** 本机 127.0.0.1:5555 是否已经能建立 TCP 连接。 */
+    fun isListening(): Boolean = runCatching {
+        java.net.Socket().use { s ->
+            s.connect(java.net.InetSocketAddress("127.0.0.1", TCP_PORT), 300)
+            true
+        }
+    }.getOrDefault(false)
+
+    /** 等待 adbd 重启后 5555 真正开始监听（最多 3 秒）。 */
+    fun waitUntilListening(timeoutMs: Long = 3000L): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (isListening()) return true
+            runCatching { Thread.sleep(150L) }
+        }
+        return isListening()
     }
 
     /** 本机当前联网 IPv4（优先 wlan / eth），用于展示 ADB 连接地址。 */

@@ -1,6 +1,8 @@
 package app.pwhs.olucc.car
 
 import android.app.NotificationManager
+import android.content.ComponentName
+import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -81,6 +83,8 @@ import app.pwhs.olucc.car.advanced.WheelKeyAccessibilityService
 import app.pwhs.olucc.common.ui.components.AppleButtonSurface
 import app.pwhs.olucc.common.ui.components.CompactPageHeader
 import app.pwhs.olucc.common.ui.components.TouchSwitch
+import io.github.gcbond.openhc.wifi.AdbSwitchResult
+import io.github.gcbond.openhc.wifi.runLocalAdbShell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -182,8 +186,9 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
     }
     // 网络调试：手动开启本机 adbd TCP 5555
     var networkDebugEnabled by remember { mutableStateOf(AdvancedPrefs.networkDebugEnabled(context)) }
-    // 接管支持：功能预留，下一轮接入
+    // 接管支持：状态由无障碍按键通道真实状态决定；不支持时点开关自动走本机网络 ADB 授权
     var takeoverSupportEnabled by remember { mutableStateOf(AdvancedPrefs.takeoverSupportEnabled(context)) }
+    var takeoverAttempting by remember { mutableStateOf(false) }
     // CarPlay 接管：透明 Activity 占住任务栈，倒车退出后恢复原车 CarPlay 焦点
     var carPlayTakeoverEnabled by remember { mutableStateOf(AdvancedPrefs.carPlayTakeoverEnabled(context)) }
     // HiCar（内置 OpenHC）：系统下方的滑动开关；只开关 HiCar，不自动跳转界面
@@ -192,6 +197,102 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
 
     fun friendlyError(err: Throwable?): String =
         err?.message.orEmpty().ifBlank { err?.javaClass?.simpleName ?: "未知错误" }
+
+    fun waitForTakeoverChannel(timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (WheelKeyAccessibilityService.isEnabled(context)) return true
+            runCatching { Thread.sleep(150L) }
+        }
+        return WheelKeyAccessibilityService.isEnabled(context)
+    }
+
+    fun buildAccessibilityShellCommand(): String {
+        val comp = ComponentName(context, WheelKeyAccessibilityService::class.java)
+        val flat = comp.flattenToString()
+        val short = comp.flattenToShortString()
+        val full = "${context.packageName}/${WheelKeyAccessibilityService::class.java.name}"
+        val cur = runCatching {
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        }.getOrNull().orEmpty()
+        val parts = cur.split(':')
+            .filter { it.isNotBlank() && it != "null" && it != flat && it != short && it != full }
+            .toMutableList()
+        parts.add(flat)
+        val value = parts.joinToString(":")
+        val escaped = "'" + value.replace("'", "'\\''") + "'"
+        return "settings put secure enabled_accessibility_services $escaped; settings put secure accessibility_enabled 1"
+    }
+
+    fun acquireTakeoverSupport() {
+        if (takeoverAttempting) return
+        takeoverAttempting = true
+        scope.launch {
+            val prevNetwork = AdvancedPrefs.networkDebugEnabled(context)
+            var usedNetwork = false
+            var failure = ""
+            var ok = false
+            message = "正在获取接管支持…"
+
+            // 1) 已拿到 WRITE_SECURE_SETTINGS 时直接写系统设置，不需要网络 ADB
+            val direct = withContext(Dispatchers.IO) {
+                val ensured = runCatching { WheelKeyAccessibilityService.ensureEnabled(context) }.getOrDefault(false)
+                if (ensured) waitForTakeoverChannel(2500) else false
+            }
+            if (direct) {
+                ok = true
+            } else {
+                // 2) 没有写系统设置权限时，自动开本机网络调试，经 OpenHC 同一把 ADB 钥匙以 shell 身份授权
+                val netReady = withContext(Dispatchers.IO) {
+                    runCatching { NetworkDebug.apply(context, true) }.getOrDefault(false)
+                }
+                if (netReady) {
+                    usedNetwork = true
+                    networkDebugEnabled = true
+                    AdvancedPrefs.setNetworkDebugEnabled(context, true)
+                    networkDebugEndpoint = NetworkDebug.endpoint()
+                    message = "正在连接本机网络调试，请在车机上点击「允许调试」…"
+                    val result = withContext(Dispatchers.IO) {
+                        runLocalAdbShell(context, buildAccessibilityShellCommand(), ask = true, tag = "TakeoverSupport")
+                    }
+                    when (result) {
+                        AdbSwitchResult.DONE -> {
+                            ok = withContext(Dispatchers.IO) { waitForTakeoverChannel(8000) }
+                            if (!ok) failure = "已执行授权命令，但无障碍服务未连接"
+                        }
+                        AdbSwitchResult.NOT_APPROVED ->
+                            failure = "未授权调试：请在车机上点击「允许调试」后重试"
+                        AdbSwitchResult.ADB_OFF ->
+                            failure = "网络调试端口未就绪"
+                        AdbSwitchResult.TLS_ONLY ->
+                            failure = "车机只支持加密无线调试，无法自动授权"
+                        AdbSwitchResult.FAILED ->
+                            failure = "本机 ADB 执行失败"
+                        else -> failure = "本机 ADB 执行失败：$result"
+                    }
+                } else {
+                    failure = "网络调试启动失败，无法自动获取接管支持"
+                }
+                // 网络调试原先是关闭的，授权结束（无论成功失败）自动恢复关闭，并同步界面状态
+                if (usedNetwork && !prevNetwork) {
+                    withContext(Dispatchers.IO) { runCatching { NetworkDebug.apply(context, false) } }
+                    networkDebugEnabled = false
+                    networkDebugEndpoint = ""
+                    AdvancedPrefs.setNetworkDebugEnabled(context, false)
+                }
+            }
+
+            if (ok) {
+                keyChannelOn = true
+                takeoverSupportEnabled = true
+                AdvancedPrefs.setTakeoverSupportEnabled(context, true)
+                message = "接管支持已开启"
+            } else {
+                message = failure.ifBlank { "接管支持获取失败" }
+            }
+            takeoverAttempting = false
+        }
+    }
 
     fun persistWheel() {
         AdvancedPrefs.saveWheel(
@@ -671,11 +772,27 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                             }
                         }
                         Spacer(Modifier.height(5.dp))
-                        StatusSwitchRow("接管支持", takeoverSupportEnabled) { on ->
-                            takeoverSupportEnabled = on
-                            AdvancedPrefs.setTakeoverSupportEnabled(context, on)
-                            message = if (on) "接管支持已开启（功能预留）"
-                            else "接管支持已关闭（功能预留）"
+                        StatusSwitchRow(
+                            label = "接管支持",
+                            checked = if (keyChannelOn) takeoverSupportEnabled else false,
+                            extra = "",
+                            statusOverride = when {
+                                takeoverAttempting -> "当前状态：正在获取…"
+                                !keyChannelOn -> "当前状态：不支持"
+                                takeoverSupportEnabled -> "当前状态：已开启"
+                                else -> "当前状态：已关闭"
+                            },
+                            statusActive = keyChannelOn && takeoverSupportEnabled,
+                            statusWarning = takeoverAttempting || !keyChannelOn,
+                            enabled = !takeoverAttempting,
+                        ) { on ->
+                            if (!keyChannelOn) {
+                                if (on) acquireTakeoverSupport()
+                            } else {
+                                takeoverSupportEnabled = on
+                                AdvancedPrefs.setTakeoverSupportEnabled(context, on)
+                                message = if (on) "接管支持已开启" else "接管支持已关闭"
+                            }
                         }
                         Spacer(Modifier.height(5.dp))
                         StatusSwitchRow("CarPlay接管", carPlayTakeoverEnabled) { on ->
@@ -1113,6 +1230,10 @@ private fun StatusSwitchRow(
     label: String,
     checked: Boolean,
     extra: String = "",
+    statusOverride: String? = null,
+    statusActive: Boolean = checked,
+    statusWarning: Boolean = false,
+    enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
@@ -1126,13 +1247,16 @@ private fun StatusSwitchRow(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            TouchSwitch(checked = checked, onCheckedChange = onChange, compact = true)
+            TouchSwitch(checked = checked, onCheckedChange = onChange, enabled = enabled, compact = true)
         }
         Text(
-            "当前状态：${if (checked) "已开启" else "已关闭"}$extra",
+            statusOverride ?: "当前状态：${if (checked) "已开启" else "已关闭"}$extra",
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-            color = if (checked) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+            color = when {
+                statusActive -> MaterialTheme.colorScheme.primary
+                statusWarning -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+            },
         )
     }
 }

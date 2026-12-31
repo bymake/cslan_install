@@ -259,7 +259,7 @@ class WheelKeyAccessibilityService : AccessibilityService() {
             val comp = ComponentName(app, WheelKeyAccessibilityService::class.java)
             val flat = comp.flattenToString()
             val short = comp.flattenToShortString()
-            // 服务清单默认 enabled=false，先确保组件本身已启用
+            // 服务清单默认 enabled=true，避免系统无障碍管理器缓存“组件已禁用”而不绑定；这里再兜底确保组件已启用
             runCatching {
                 val pm = app.packageManager
                 if (pm.getComponentEnabledSetting(comp) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
