@@ -11,10 +11,19 @@ run_worker_first = true
 
 [vars]
 PACKAGE_NAME = "app.pwhs.universalinstaller"
-VERSION_NAME = "1.22.7"
-VERSION_CODE = "2109"
-APK_FILE = "olucc-install-car-tv-v1.22.7-gate25-platform.apk"
+VERSION_NAME = "1.22.8"
+VERSION_CODE = "2110"
+APK_FILE = "olucc-install-car-tv-v1.22.8-gate26-platform.apk"
 # 留空时自动使用请求域名，例如 https://api.olucc.com
 PUBLIC_BASE_URL = ""
-CHANGELOG = "1.22.7：修复安装页无网络后无法恢复 Wi-Fi、二维码地址不刷新的问题；平台签名版无网络时可自动尝试恢复 Wi-Fi"
+CHANGELOG = "1.22.8：新增启动时新版本提示（忽略/升级）；新增服务端通知弹窗；修正点击更新不弹系统安装器的问题"
 PUBLISHED_AT = "2026-12-31"
+
+# 服务端通知（GET /api/app/notice）
+# 把 NOTICE_ENABLED 改为 "true" 并填写 NOTICE_ID / NOTICE_TITLE / NOTICE_CONTENT 后重新部署即可下发；
+# 同一 NOTICE_ID 车机只弹一次，修改 ID 会再次弹出。也支持绑定 KV：NOTICE_KV，键 current 存 JSON。
+NOTICE_ENABLED = "true"
+NOTICE_ID = "test-20261231"
+NOTICE_TITLE = "测试通知"
+NOTICE_CONTENT = "这是服务端下发通知测试：车机联网正常时，打开软件会弹出此提示，点击“确定”后关闭。"
+NOTICE_UPDATED_AT = "2026-12-31"

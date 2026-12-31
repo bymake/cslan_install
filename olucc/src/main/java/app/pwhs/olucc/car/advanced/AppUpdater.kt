@@ -1,7 +1,11 @@
 package app.pwhs.olucc.car.advanced
 
+import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -16,6 +20,18 @@ object AppUpdater {
     /** 版本服务地址编译期写死，不再读取高级页/本地配置的 api_base。 */
     const val VERSION_API_BASE_URL = "https://api.olucc.com/"
 
+    data class NoticeInfo(
+        val enabled: Boolean,
+        val id: String,
+        val title: String,
+        val content: String,
+    ) {
+        val effectiveId: String
+            get() = id.ifBlank { "${title}|${content}".hashCode().toString() }
+        val isValid: Boolean
+            get() = enabled && (title.isNotBlank() || content.isNotBlank())
+    }
+
     data class VersionInfo(
         val versionName: String,
         val versionCode: Long,
@@ -28,6 +44,19 @@ object AppUpdater {
         val json = AdvancedApi(VERSION_API_BASE_URL).get(AdvancedApi.versionPath(packageName, versionCode))
         return parse(json)
     }
+
+    /** 拉取服务端下发的通知；无通知时返回 enabled=false。 */
+    fun checkNotice(): NoticeInfo {
+        val json = AdvancedApi(VERSION_API_BASE_URL).get("/api/app/notice", auth = false)
+        return parseNotice(json)
+    }
+
+    private fun parseNotice(json: JSONObject): NoticeInfo = NoticeInfo(
+        enabled = json.optBoolean("enabled", false),
+        id = json.optString("id").trim(),
+        title = json.optString("title").trim(),
+        content = json.optString("content").trim().ifBlank { json.optString("message").trim() },
+    )
 
     private fun parse(json: JSONObject): VersionInfo = VersionInfo(
         versionName = json.optString("versionName"),
@@ -91,11 +120,42 @@ object AppUpdater {
             return false
         }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updatefile", apk)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        // 本应用的 MainActivity 注册了 APK 的 VIEW intent-filter，隐式 ACTION_VIEW 会被自己接住，
+        // 导致点击更新后只回到主界面、不弹系统安装器。这里显式指定其他安装器组件。
+        val intent = resolveSystemInstaller(context, uri) ?: return false
+        return runCatching {
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            intent.clipData = ClipData.newRawUri("apk", uri)
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun resolveSystemInstaller(context: Context, uri: Uri): Intent? {
+        val mime = "application/vnd.android.package-archive"
+        val pm = context.packageManager
+        for (action in listOf(Intent.ACTION_VIEW, Intent.ACTION_INSTALL_PACKAGE)) {
+            val probe = Intent(action).setDataAndType(Uri.parse("content://probe/base.apk"), mime)
+            val preferred = runCatching {
+                pm.queryIntentActivities(probe, PackageManager.MATCH_DEFAULT_ONLY)
+            }.getOrDefault(emptyList())
+            val candidates = preferred.ifEmpty {
+                runCatching { pm.queryIntentActivities(probe, 0) }.getOrDefault(emptyList())
+            }.asSequence()
+                .filter { it.activityInfo != null }
+                .filter { it.activityInfo.packageName != context.packageName }
+                .filter { it.activityInfo.exported && it.activityInfo.enabled }
+                .sortedBy {
+                    if (it.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0) 0 else 1
+                }
+                .toList()
+            val target = candidates.firstOrNull() ?: continue
+            return Intent(action).apply {
+                component = ComponentName(target.activityInfo.packageName, target.activityInfo.name)
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
         }
-        runCatching { context.startActivity(intent) }
-        return true
+        return null
     }
 }

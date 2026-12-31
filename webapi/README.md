@@ -1,14 +1,43 @@
 # Olucc 在线升级 API（Cloudflare Workers）
 
-给车机 App `1.22.6` 升级到 `1.22.7`（versionCode `2108` → `2109`）使用的极简 Workers 项目。
+给车机 App `1.22.6` 升级到 `1.22.8`（versionCode `2108` → `2110`）使用的极简 Workers 项目。
 
 ## 接口
 
 - `GET /api/health`
 - `GET /api/app/version?package=app.pwhs.universalinstaller&versionCode=2108`
+- `GET /api/app/notice`
 - `GET /api/app/download`
 
 版本号和 APK 文件在 `wrangler.toml` 的 `[vars]` 中配置；APK 放在 `public/` 下。
+
+## 下发通知
+
+`GET /api/app/notice` 返回：
+
+```json
+{
+  "ok": true,
+  "enabled": true,
+  "id": "20261231-01",
+  "title": "通知标题",
+  "content": "通知内容",
+  "updatedAt": "2026-12-31"
+}
+```
+
+在 `wrangler.toml` 的 `[vars]` 中设置：
+
+```toml
+NOTICE_ENABLED = "true"
+NOTICE_ID = "20261231-01"
+NOTICE_TITLE = "通知标题"
+NOTICE_CONTENT = "通知内容"
+```
+
+修改后重新部署即可下发。车机点击「确定」后按 `NOTICE_ID` 记录，同一 ID 不会重复弹出；更换 `NOTICE_ID` 才会再次弹出；`NOTICE_ENABLED = "false"` 表示不下发通知。
+
+也可以绑定 Cloudflare KV：变量名 `NOTICE_KV`，键 `current` 存 JSON（`enabled/id/title/content`），这样无需重新部署即可改通知。
 
 ## 本地运行
 
@@ -44,4 +73,4 @@ npm run deploy
 
 ## 注意签名
 
-`public/` 里放的是**平台签名版** `olucc-install-car-tv-v1.22.7-gate25-platform.apk`，对应平台签名版 1.22.6 车机升级。如果车机装的是通用签名版 1.22.6，请把 `public/` 中的 APK 换成通用签名版，并同步修改 `wrangler.toml` 的 `APK_FILE`。
+`public/` 里放的是**平台签名版** `olucc-install-car-tv-v1.22.8-gate26-platform.apk`，对应平台签名版 1.22.6 车机升级。如果车机装的是通用签名版 1.22.6，请把 `public/` 中的 APK 换成通用签名版，并同步修改 `wrangler.toml` 的 `APK_FILE`。

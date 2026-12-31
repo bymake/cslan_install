@@ -119,6 +119,7 @@ fun OluccApp(
                     onRequestModeSwitch = { showModeSwitch = true },
                 )
             }
+            app.pwhs.olucc.common.StartupDialogs()
         }
     }
 }

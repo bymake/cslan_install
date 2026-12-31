@@ -3,9 +3,11 @@
  *
  * GET /api/health
  * GET /api/app/version?package=app.pwhs.universalinstaller&versionCode=2108
+ * GET /api/app/notice
  * GET /api/app/download
  *
  * 静态 APK 放在 public/ 下，通过 ASSETS 绑定读取。
+ * 通知优先读取可选 KV 绑定 NOTICE_KV 的 current 键，否则读取 NOTICE_* 环境变量。
  */
 
 const JSON_HEADERS = {
@@ -39,14 +41,36 @@ export default {
     }
 
     const packageName = env.PACKAGE_NAME || "app.pwhs.universalinstaller";
-    const versionName = env.VERSION_NAME || "1.22.7";
-    const versionCode = Number.parseInt(env.VERSION_CODE || "2109", 10);
-    const apkFile = env.APK_FILE || "olucc-install-car-tv-v1.22.7-gate25-platform.apk";
+    const versionName = env.VERSION_NAME || "1.22.8";
+    const versionCode = Number.parseInt(env.VERSION_CODE || "2110", 10);
+    const apkFile = env.APK_FILE || "olucc-install-car-tv-v1.22.8-gate26-platform.apk";
     const changelog =
       env.CHANGELOG ||
-      "1.22.7：修复安装页无网络后无法恢复 Wi-Fi、二维码地址不刷新的问题；平台签名版无网络时可自动尝试恢复 Wi-Fi";
+      "1.22.8：新增启动时新版本提示（忽略/升级）；新增服务端通知弹窗；修正点击更新不弹系统安装器的问题";
     const publishedAt = env.PUBLISHED_AT || "2026-12-31";
     const publicBase = (env.PUBLIC_BASE_URL || url.origin).replace(/\/+$/, "");
+
+    let notice = {
+      enabled: String(env.NOTICE_ENABLED || "false").toLowerCase() === "true",
+      id: String(env.NOTICE_ID || "").trim(),
+      title: String(env.NOTICE_TITLE || "").trim(),
+      content: String(env.NOTICE_CONTENT || "").trim(),
+    };
+    if (env.NOTICE_KV) {
+      try {
+        const kvNotice = await env.NOTICE_KV.get("current", "json");
+        if (kvNotice && typeof kvNotice === "object") {
+          notice = {
+            enabled: kvNotice.enabled !== false,
+            id: String(kvNotice.id || "").trim(),
+            title: String(kvNotice.title || "").trim(),
+            content: String(kvNotice.content || kvNotice.message || "").trim(),
+          };
+        }
+      } catch (_) {
+        // KV 读取失败时回退到环境变量配置，不影响其他接口。
+      }
+    }
 
     if (path === "/" || path === "/api/health") {
       return json({
@@ -86,6 +110,21 @@ export default {
       return json(payload);
     }
 
+    if (path === "/api/app/notice") {
+      if (method !== "GET" && method !== "HEAD") {
+        return json({ ok: false, error: "Method Not Allowed" }, 405);
+      }
+      const active = notice.enabled && (notice.title !== "" || notice.content !== "");
+      return json({
+        ok: true,
+        enabled: active,
+        id: active ? notice.id : "",
+        title: active ? notice.title : "",
+        content: active ? notice.content : "",
+        updatedAt: env.NOTICE_UPDATED_AT || publishedAt,
+      });
+    }
+
     if (path === "/api/app/download") {
       if (method !== "GET" && method !== "HEAD") {
         return json({ ok: false, error: "Method Not Allowed" }, 405);
@@ -104,7 +143,7 @@ export default {
       headers.set("Content-Type", "application/vnd.android.package-archive");
       headers.set(
         "Content-Disposition",
-        'attachment; filename="olucc-install-car-tv-v1.22.7.apk"'
+        'attachment; filename="olucc-install-car-tv-v1.22.8.apk"'
       );
       headers.set("Cache-Control", "no-store");
       headers.set("Access-Control-Allow-Origin", "*");
