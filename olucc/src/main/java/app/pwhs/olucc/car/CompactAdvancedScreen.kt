@@ -73,6 +73,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.pwhs.olucc.car.advanced.AdvancedKeepAliveService
 import app.pwhs.olucc.car.advanced.AdvancedPrefs
+import app.pwhs.olucc.car.advanced.CarPlayTakeover
 import app.pwhs.olucc.car.advanced.CarSignals
 import app.pwhs.olucc.car.advanced.MediaKeyDispatcher
 import app.pwhs.olucc.car.advanced.WheelCustomApp
@@ -89,7 +90,7 @@ import kotlinx.coroutines.withContext
  * 竖屏「高级」页。
  * - 方向盘媒体键、按键映射与自启动配置
  * - 转速联动座椅加热与本地车况显示
- * - 后台保活、开机自启与 HiCar 开关
+ * - 后台任务、CarPlay 接管、HiCar 开关
  */
 /** 一次刷新中从车机读取到的本地车况。 */
 private data class LocalSignals(
@@ -160,7 +161,9 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             delay(1500)
         }
     }
-    // HiCar（内置 OpenHC）：后台保活下方的滑动开关；只开关 HiCar，不自动跳转界面
+    // CarPlay 接管：透明 Activity 占住任务栈，倒车退出后恢复原车 CarPlay 焦点
+    var carPlayTakeoverEnabled by remember { mutableStateOf(AdvancedPrefs.carPlayTakeoverEnabled(context)) }
+    // HiCar（内置 OpenHC）：后台任务下方的滑动开关；只开关 HiCar，不自动跳转界面
     var hiCarEnabled by remember { mutableStateOf(AdvancedPrefs.hiCarEnabled(context)) }
 
     fun friendlyError(err: Throwable?): String =
@@ -642,7 +645,7 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                         )
                     }
                 }
-                item { SectionTitle(code = "SYS", title = "后台保活", caption = "前台服务 · 看门狗") }
+                item { SectionTitle(code = "SYS", title = "后台任务", caption = "后台保活 · CarPlay · Hicar") }
                 item {
                     SectionCard("后台运行") {
                         Column(Modifier.fillMaxWidth()) {
@@ -668,7 +671,31 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                         }
                         Spacer(Modifier.height(6.dp))
                         Column(Modifier.fillMaxWidth()) {
-                            SwitchRow("HiCar", hiCarEnabled) {
+                            SwitchRow("CarPlay接管(按我们商讨的方案)", carPlayTakeoverEnabled) {
+                                carPlayTakeoverEnabled = it
+                                AdvancedPrefs.setCarPlayTakeoverEnabled(context, it)
+                                if (it) {
+                                    AdvancedKeepAliveService.start(context)
+                                    CarPlayTakeover.apply(context)
+                                    message = "CarPlay 接管已开启"
+                                } else {
+                                    CarPlayTakeover.shutdown()
+                                    if (!AdvancedPrefs.keepAliveNeeded(context)) {
+                                        AdvancedKeepAliveService.stop(context)
+                                    }
+                                    message = "CarPlay 接管已关闭"
+                                }
+                            }
+                            Text(
+                                "当前状态：${if (carPlayTakeoverEnabled) "已开启" else "已关闭"} · 不改原车 CarPlay",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
+                                color = if (carPlayTakeoverEnabled) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Column(Modifier.fillMaxWidth()) {
+                            SwitchRow("Hicar 支持", hiCarEnabled) {
                                 hiCarEnabled = it
                                 if (it) {
                                     app.pwhs.olucc.car.advanced.HiCarBridge.enable(context)

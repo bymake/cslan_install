@@ -23,6 +23,7 @@ object AppModeController {
         "app.pwhs.olucc.car.advanced.WheelMediaReceiver",
         "app.pwhs.olucc.car.advanced.WheelKeyAccessibilityService",
         "app.pwhs.olucc.car.advanced.CarToolsNotificationListener",
+        "app.pwhs.olucc.car.advanced.CarPlayAnchorActivity",
     )
 
     /**

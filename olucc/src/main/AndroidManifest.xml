@@ -37,6 +37,13 @@
     <uses-permission android:name="android.permission.READ_LOGS" />
     <!-- 读取 dumpsys bluetooth_manager 中的车机蓝牙地址（本车机 Settings.Secure 对普通应用不可读；adb pm grant 一次） -->
     <uses-permission android:name="android.permission.DUMP" />
+    <!-- CarPlay 接管：原车 CarPlay 在前台时从后台拉起透明任务栈锚点 Activity（平台签名会授予） -->
+    <uses-permission
+        android:name="android.permission.START_ANY_ACTIVITY"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"
+        tools:ignore="ProtectedPermissions" />
 
     <!-- 车况直读（本机这三项均为 normal 级，清单声明即授予，无需运行时申请）。
          CAR_EXTERIOR_ENVIRONMENT -> ENV_OUTSIDE_TEMPERATURE(0x11600703) 车外温度
@@ -216,6 +223,17 @@
             android:stateNotNeeded="true"
             android:theme="@style/Theme.UniversalInstaller.Scanner"
             android:windowSoftInputMode="stateAlwaysHidden" />
+
+        <!-- CarPlay 接管：透明、不抢焦点、不拦触摸的任务栈锚点，仅车机模式启用。 -->
+        <activity
+            android:name=".car.advanced.CarPlayAnchorActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.pwhs.olucc.carplay.anchor"
+            android:theme="@style/Theme.UniversalInstaller.CarPlayAnchor" />
     </application>
 
 </manifest>

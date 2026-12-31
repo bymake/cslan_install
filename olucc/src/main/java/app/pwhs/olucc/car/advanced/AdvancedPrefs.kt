@@ -70,10 +70,19 @@ object AdvancedPrefs {
      */
     fun keepAliveNeeded(ctx: Context): Boolean {
         if (AppModeStore.saved(ctx) != AppMode.CAR) return false
-        return backgroundEnabled(ctx) || mediaTakeover(ctx) || engineHeatEnabled(ctx) || hiCarEnabled(ctx)
+        return backgroundEnabled(ctx) || mediaTakeover(ctx) || engineHeatEnabled(ctx) ||
+            hiCarEnabled(ctx) || carPlayTakeoverEnabled(ctx)
     }
 
-    // ---- HiCar（内置 OpenHC）：高级页 SYS 后台保活下的滑动开关 ----
+    // ---- CarPlay 接管（透明 Activity 占位 + 原车 CarPlay 焦点恢复） ----
+    fun carPlayTakeoverEnabled(ctx: Context): Boolean =
+        sp(ctx).getBoolean("carplay_takeover_enabled", false)
+
+    fun setCarPlayTakeoverEnabled(ctx: Context, enabled: Boolean) {
+        sp(ctx).edit().putBoolean("carplay_takeover_enabled", enabled).commit()
+    }
+
+    // ---- HiCar（内置 OpenHC）：高级页 SYS 后台任务下的滑动开关 ----
     fun hiCarEnabled(ctx: Context): Boolean = sp(ctx).getBoolean("hi_car_enabled", false)
 
     fun setHiCarEnabled(ctx: Context, enabled: Boolean) {
