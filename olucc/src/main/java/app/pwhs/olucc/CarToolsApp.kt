@@ -5,6 +5,7 @@ import android.util.Log
 import app.pwhs.olucc.car.advanced.AdvancedKeepAliveService
 import app.pwhs.olucc.car.advanced.AdvancedPrefs
 import app.pwhs.olucc.car.advanced.CabinLogWatcher
+import app.pwhs.olucc.car.advanced.CarToolsNotificationListener
 import app.pwhs.olucc.car.advanced.HiCarBridge
 import app.pwhs.olucc.car.advanced.WheelKeyAccessibilityService
 import app.pwhs.olucc.common.mode.AppMode
@@ -49,6 +50,13 @@ class CarToolsApp : io.github.gcbond.openhc.OpenHcApp() {
         runCatching {
             WheelKeyAccessibilityService.ensureEnabled(this)
         }.onFailure { Log.w(TAG, "无障碍按键通道自动恢复失败：${it.javaClass.simpleName}: ${it.message}") }
+
+        // 已开启接管支持时，顺带补齐通知使用权（读取活动 MediaSession 派发本地第三方播放器）
+        if (AdvancedPrefs.takeoverSupportEnabled(this)) {
+            runCatching {
+                CarToolsNotificationListener.ensureEnabled(this)
+            }.onFailure { Log.w(TAG, "通知使用权自动恢复失败：${it.javaClass.simpleName}: ${it.message}") }
+        }
 
         // 监听车机日志中的方向盘 188/189 按键回调
         runCatching { CabinLogWatcher.start(this) }

@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.util.Log
 import app.pwhs.olucc.common.mode.AppMode
 import app.pwhs.olucc.common.mode.AppModeStore
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 车机方向盘媒体键接收器。
@@ -16,9 +17,13 @@ import app.pwhs.olucc.common.mode.AppModeStore
  *  2. com.ts.cockpit.carplay.action.media.fast  长按快进/快退
  *  3. com.ts.cockpit.carplay.action.sirikey     extra carplay_sirikey_type（语音键/自定义键）
  *
- * 优先级：HiCar → CarPlay → 原车 → 第三方白名单。
- * 收到 CarPlay 广播说明方向盘键正由原车 CarPlay 处理，这里只旁听并记录 CarPlay 活跃时间，
- * 不再转发给第三方播放器；只有 HiCar 开启且 OpenHC 能接管时才转给 HiCar 手机。
+ * 注意：部分车机（如 Visteon/JMC）未连接 CarPlay 时也会通过 CarplayLogic 发送这条广播，
+ * 因此不能把“收到 action.media”直接当成 CarPlay 活跃。
+ *
+ * 实际优先级：
+ *  1. HiCar 开启且 OpenHC 已协商接管 → 转 HiCar 手机
+ *  2. 本地第三方播放器正在播放/前台可见 → 派发给第三方（MediaSession 优先，系统媒体键兜底）
+ *  3. 无本地第三方目标 → 不处理，让原车/CarPlay 自行处理
  */
 class WheelMediaReceiver : BroadcastReceiver() {
 
@@ -26,17 +31,12 @@ class WheelMediaReceiver : BroadcastReceiver() {
         if (AppModeStore.saved(context) != AppMode.CAR) return
         val action = intent?.action ?: return
         when (action) {
-            MediaKeyDispatcher.ACTION_CARPLAY_MEDIA -> {
-                noteCarPlayActive()
-                handleMedia(context, intent)
-            }
+            MediaKeyDispatcher.ACTION_CARPLAY_MEDIA -> handleMedia(context, intent)
             MediaKeyDispatcher.ACTION_CARPLAY_MEDIA_FAST -> {
-                noteCarPlayActive()
                 Log.i("CarTools", "收到长按媒体键广播（fast）extras=${intent.extras}")
                 AdvancedPrefs.saveSyncStatus(context, "长按媒体键（fast）")
             }
             MediaKeyDispatcher.ACTION_CARPLAY_SIRIKEY -> {
-                noteCarPlayActive()
                 val type = intent.getIntExtra(MediaKeyDispatcher.EXTRA_CARPLAY_SIRIKEY_TYPE, -1)
                 Log.i(
                     "CarTools",
@@ -65,46 +65,70 @@ class WheelMediaReceiver : BroadcastReceiver() {
             Log.d("CarTools", "忽略未知 carplay_media_type=$mediaType")
             return
         }
+        if (isDuplicateBroadcast(direction)) {
+            Log.i("CarTools", "重复方向盘媒体键广播 $direction，已去重")
+            return
+        }
         val hiCarKeyCode = when (direction) {
             "next" -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
             "previous" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
             else -> -1
         }
         val pending = goAsync()
+        val finished = AtomicBoolean(false)
+        fun finishOnce() {
+            if (finished.compareAndSet(false, true)) {
+                runCatching { pending.finish() }
+            }
+        }
         try {
             // 优先级 1：HiCar 开着且 OpenHC 已和手机协商好按键 → 转给 HiCar 手机
             HiCarBridge.forwardMediaKeyAsync(context, hiCarKeyCode) { handledByHiCar ->
-                if (handledByHiCar) {
-                    Log.i("CarTools", "方向盘媒体键 $direction -> HiCar")
-                    AdvancedPrefs.saveSyncStatus(context, "方向盘媒体键 $direction · HiCar")
-                    pending.finish()
-                    return@forwardMediaKeyAsync
+                try {
+                    if (handledByHiCar) {
+                        Log.i("CarTools", "方向盘媒体键 $direction -> HiCar")
+                        AdvancedPrefs.saveSyncStatus(context, "方向盘媒体键 $direction · HiCar")
+                        return@forwardMediaKeyAsync
+                    }
+                    // 优先级 2：本地第三方播放器优先；未命中则放行原车
+                    val channel = MediaKeyDispatcher.dispatchFromBroadcast(context, direction)
+                    if (channel.isNotBlank()) {
+                        Log.i("CarTools", "方向盘媒体键 $direction -> $channel")
+                        AdvancedPrefs.saveSyncStatus(context, "方向盘媒体键 $direction · $channel")
+                    } else {
+                        Log.i("CarTools", "方向盘媒体键 $direction 未命中本地第三方，保持原车处理")
+                    }
+                } catch (t: Throwable) {
+                    Log.w("CarTools", "方向盘媒体键 $direction 处理异常：${t.javaClass.simpleName}: ${t.message}")
+                } finally {
+                    finishOnce()
                 }
-                // 优先级 2：CarPlay 活跃时由原车 CarPlay 处理，不转发第三方
-                Log.i("CarTools", "方向盘媒体键 $direction -> CarPlay 原车处理（不转发第三方）")
-                AdvancedPrefs.saveSyncStatus(context, "方向盘媒体键 $direction · CarPlay")
-                pending.finish()
             }
         } catch (e: Exception) {
             Log.w("CarTools", "方向盘媒体键 $direction 处理失败：${e.message}")
-            pending.finish()
+            finishOnce()
         }
     }
 
     companion object {
-        private const val CARPLAY_ACTIVE_WINDOW_MS = 3_000L
+        private const val BROADCAST_DEDUP_MS = 300L
+        private val DEDUP_LOCK = Any()
+        private var lastDirection: String = ""
+        private var lastBroadcastAt: Long = 0L
 
-        @Volatile
-        private var lastCarPlayMediaAt: Long = 0L
-
-        fun noteCarPlayActive() {
-            lastCarPlayMediaAt = SystemClock.elapsedRealtime()
-        }
-
-        /** 最近 3 秒内收到过 CarPlay 媒体广播，视为 CarPlay 活跃，方向盘键优先让 CarPlay 原车处理。 */
-        fun isCarPlayActive(now: Long = SystemClock.elapsedRealtime()): Boolean {
-            val at = lastCarPlayMediaAt
-            return at > 0L && now - at in 0..CARPLAY_ACTIVE_WINDOW_MS
+        /**
+         * 静态清单接收器与前台服务动态接收器可能同时收到同一条隐式广播，
+         * 在进入派发前去重，避免一次按键切两首。
+         */
+        private fun isDuplicateBroadcast(direction: String): Boolean = synchronized(DEDUP_LOCK) {
+            val now = SystemClock.elapsedRealtime()
+            if (direction == lastDirection && now - lastBroadcastAt in 0..BROADCAST_DEDUP_MS) {
+                true
+            } else {
+                lastDirection = direction
+                lastBroadcastAt = now
+                false
+            }
         }
     }
 }

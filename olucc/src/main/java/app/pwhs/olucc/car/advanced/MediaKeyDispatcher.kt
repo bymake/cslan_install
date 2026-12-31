@@ -158,6 +158,50 @@ object MediaKeyDispatcher {
         return if (ok) "系统媒体键（手动测试）" else "系统媒体键派发失败"
     }
 
+    /**
+     * 车机方向盘广播入口（WheelMediaReceiver）：
+     * 优先走第三方白名单/MediaSession；只有确认本地存在第三方播放目标、但白名单派发失败时，
+     * 才用系统媒体键兜底。没有本地目标则返回空串，让原车继续处理，避免误伤 CarPlay/原厂播放器。
+     */
+    fun dispatchFromBroadcast(context: Context, direction: String): String {
+        val app = context.applicationContext
+        val result = handleWheel(app, direction)
+        if (result.handled) {
+            Log.i(TAG, "广播媒体键 direction=$direction 已派发 channel=${result.channel}")
+            return result.channel
+        }
+        val top = topPackage(app)
+        if (!hasLocalTarget(app, top)) {
+            Log.i(TAG, "广播媒体键 direction=$direction 无本地第三方目标，保持原车处理")
+            return ""
+        }
+        val type = typeFor(direction)
+        val code = keyCode(type) ?: return ""
+        val audio = app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        if (audio == null) {
+            Log.w(TAG, "广播媒体键系统兜底失败：无音频服务")
+            return ""
+        }
+        val ok = runCatching {
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+            true
+        }.onFailure {
+            Log.w(TAG, "广播媒体键系统兜底失败：${it.javaClass.simpleName}: ${it.message}")
+        }.getOrDefault(false)
+        return if (ok) "系统媒体键兜底" else ""
+    }
+
+    /** 当前是否有本地第三方播放器在播/前台可见（用于广播入口判断是否兜底，不误伤 CarPlay）。 */
+    private fun hasLocalTarget(context: Context, top: String? = topPackage(context)): Boolean {
+        if (isNeteasePlaying(context) || isNeteaseForeground(context)) return true
+        if (top == PKG_DOUYIN) return true
+        val controllers = activeSessionControllers(context)
+        return controllers.any { c ->
+            c.packageName in MEDIA_SESSION_WHITELIST_SET && sessionAllowed(c, top)
+        }
+    }
+
     // ======================================================================
     // 第三方白名单派发
     // ======================================================================

@@ -76,6 +76,8 @@ import androidx.tv.material3.Text
 import app.pwhs.olucc.car.advanced.AdvancedKeepAliveService
 import app.pwhs.olucc.car.advanced.AdvancedPrefs
 import app.pwhs.olucc.car.advanced.CarPlayTakeover
+import app.pwhs.olucc.car.advanced.CarToolsNotificationListener
+import app.pwhs.olucc.car.advanced.SECURE_ENABLED_NOTIFICATION_LISTENERS
 import app.pwhs.olucc.car.advanced.MediaKeyDispatcher
 import app.pwhs.olucc.car.advanced.NetworkDebug
 import app.pwhs.olucc.car.advanced.WheelCustomApp
@@ -221,7 +223,35 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
         parts.add(flat)
         val value = parts.joinToString(":")
         val escaped = "'" + value.replace("'", "'\\''") + "'"
-        return "settings put secure enabled_accessibility_services $escaped; settings put secure accessibility_enabled 1"
+
+        // 通知使用权同样由接管支持一次性补齐：MediaSession 需要它才能读取活动播放器
+        val listenerComp = CarToolsNotificationListener.componentName(context)
+        val listenerFlat = listenerComp.flattenToString()
+        val listenerShort = listenerComp.flattenToShortString()
+        val listenerFull =
+            "${context.packageName}/${CarToolsNotificationListener::class.java.name}"
+        val listenerCur = runCatching {
+            Settings.Secure.getString(context.contentResolver, SECURE_ENABLED_NOTIFICATION_LISTENERS)
+        }.getOrNull().orEmpty()
+        val listenerParts = listenerCur.split(':')
+            .filter {
+                it.isNotBlank() && it != "null" &&
+                    it != listenerFlat && it != listenerShort && it != listenerFull
+            }
+            .toMutableList()
+        listenerParts.add(listenerFlat)
+        val listenerValue = listenerParts.joinToString(":")
+        val listenerEscaped = "'" + listenerValue.replace("'", "'\\''") + "'"
+
+        return buildString {
+            append("cmd notification allow_listener ")
+            append(listenerFlat)
+            append("; settings put secure enabled_notification_listeners ")
+            append(listenerEscaped)
+            append("; settings put secure enabled_accessibility_services ")
+            append(escaped)
+            append("; settings put secure accessibility_enabled 1")
+        }
     }
 
     fun acquireTakeoverSupport() {
@@ -236,7 +266,16 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
 
             // 1) 已拿到 WRITE_SECURE_SETTINGS 时直接写系统设置，不需要网络 ADB
             val direct = withContext(Dispatchers.IO) {
-                val ensured = runCatching { WheelKeyAccessibilityService.ensureEnabled(context) }.getOrDefault(false)
+                val listenerOk = runCatching {
+                    CarToolsNotificationListener.ensureEnabled(context)
+                }.getOrDefault(false)
+                val ensured = runCatching {
+                    WheelKeyAccessibilityService.ensureEnabled(context)
+                }.getOrDefault(false)
+                android.util.Log.i(
+                    "CarTools",
+                    "接管支持直写：通知使用权=$listenerOk 无障碍=$ensured",
+                )
                 if (ensured) waitForTakeoverChannel(2500) else false
             }
             if (direct) {
@@ -286,6 +325,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                 keyChannelOn = true
                 takeoverSupportEnabled = true
                 AdvancedPrefs.setTakeoverSupportEnabled(context, true)
+                runCatching { AdvancedKeepAliveService.start(context) }
                 message = "接管支持已开启"
             } else {
                 message = failure.ifBlank { "接管支持获取失败" }

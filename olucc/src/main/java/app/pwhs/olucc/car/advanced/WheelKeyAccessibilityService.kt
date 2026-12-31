@@ -174,13 +174,8 @@ class WheelKeyAccessibilityService : AccessibilityService() {
             else -> return false
         }
 
-        // 优先级 2：CarPlay 活跃时让原车 CarPlay 自己处理，不消费、不转发
-        if (WheelMediaReceiver.isCarPlayActive()) {
-            Log.i(TAG, "CarPlay 优先，放行方向盘媒体键 code=$code")
-            return false
-        }
-
-        // 优先级 3：第三方白名单；未命中则原样放行原车
+        // 优先级 2：第三方白名单（会根据当前活动 MediaSession 判断本地播放归属）；
+        // 未命中则原样放行原车，不误伤 CarPlay/原厂播放器。
         val result = MediaKeyDispatcher.handleWheel(this, direction)
         if (!result.handled) {
             Log.i(TAG, "方向盘媒体键 code=$code 未命中第三方，放行原车（${result.channel}）")

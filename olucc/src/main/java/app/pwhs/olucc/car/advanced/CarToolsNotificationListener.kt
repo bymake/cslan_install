@@ -1,9 +1,15 @@
 package app.pwhs.olucc.car.advanced
 
+import android.content.ComponentName
+import android.content.Context
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.util.Log
 import app.pwhs.olucc.common.mode.AppMode
 import app.pwhs.olucc.common.mode.AppModeStore
+
+/** Settings.Secure 隐藏常量，Android SDK 未公开该字段。 */
+internal const val SECURE_ENABLED_NOTIFICATION_LISTENERS = "enabled_notification_listeners"
 
 /**
  * 通知使用权监听，用于获得读取活动媒体会话（MediaSessionManager.getActiveSessions）的授权。
@@ -40,5 +46,51 @@ class CarToolsNotificationListener : NotificationListenerService() {
         @Volatile
         var connected: Boolean = false
             private set
+
+        fun componentName(context: Context): ComponentName =
+            ComponentName(context.applicationContext, CarToolsNotificationListener::class.java)
+
+        fun isEnabled(context: Context): Boolean {
+            if (connected) return true
+            val app = context.applicationContext
+            val cur = runCatching {
+                Settings.Secure.getString(app.contentResolver, SECURE_ENABLED_NOTIFICATION_LISTENERS)
+            }.getOrNull().orEmpty()
+            val comp = componentName(app)
+            val flat = comp.flattenToString()
+            val short = comp.flattenToShortString()
+            val full = "${app.packageName}/${CarToolsNotificationListener::class.java.name}"
+            return cur.split(':').any { it == flat || it == short || it == full }
+        }
+
+        /**
+         * 平台签名/已授 WRITE_SECURE_SETTINGS 时直接补写通知使用权。
+         * 这样 MediaKeyDispatcher 才能读取活动 MediaSession，完成第三方播放器精确派发。
+         */
+        fun ensureEnabled(context: Context): Boolean {
+            if (isEnabled(context)) return true
+            val app = context.applicationContext
+            val comp = componentName(app)
+            val flat = comp.flattenToString()
+            val short = comp.flattenToShortString()
+            val full = "${app.packageName}/${CarToolsNotificationListener::class.java.name}"
+            val cur = runCatching {
+                Settings.Secure.getString(app.contentResolver, SECURE_ENABLED_NOTIFICATION_LISTENERS)
+            }.getOrNull().orEmpty()
+            val parts = cur.split(':')
+                .filter { it.isNotBlank() && it != "null" && it != flat && it != short && it != full }
+                .toMutableList()
+            parts.add(flat)
+            val value = parts.joinToString(":")
+            val ok = runCatching {
+                Settings.Secure.putString(
+                    app.contentResolver,
+                    SECURE_ENABLED_NOTIFICATION_LISTENERS,
+                    value,
+                )
+            }.getOrDefault(false)
+            Log.i(TAG, "自动补齐通知使用权监听：putString=$ok")
+            return ok || isEnabled(app)
+        }
     }
 }

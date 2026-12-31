@@ -20,11 +20,17 @@ object AppModeController {
         "app.pwhs.olucc.car.advanced.AdvancedKeepAliveService",
         "app.pwhs.olucc.car.advanced.AdvancedBootReceiver",
         "app.pwhs.olucc.car.advanced.AdvancedWatchdogReceiver",
-        "app.pwhs.olucc.car.advanced.WheelMediaReceiver",
         "app.pwhs.olucc.car.advanced.WheelKeyAccessibilityService",
         "app.pwhs.olucc.car.advanced.CarToolsNotificationListener",
         "app.pwhs.olucc.car.advanced.CarPlayAnchorActivity",
     )
+
+    /**
+     * 方向盘媒体键接收器只由 AdvancedKeepAliveService 动态注册：
+     * 清单静态接收器在后台会被 Android 8+ 隐式广播限制拦截，且与动态接收器同时存在会重复收到同一次按键。
+     * 这里强制保持静态组件禁用，升级后也能修复旧版本已启用的状态。
+     */
+    private const val WHEEL_MEDIA_RECEIVER = "app.pwhs.olucc.car.advanced.WheelMediaReceiver"
 
     /**
      * 内置 OpenHC 组件。清单里的默认启用状态保持不变，非车机模式运行时禁用；
@@ -80,6 +86,16 @@ object AppModeController {
                 if (pm.getComponentEnabledSetting(component) != state) {
                     pm.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
                 }
+            }
+        }
+        runCatching {
+            val receiver = ComponentName(app.packageName, WHEEL_MEDIA_RECEIVER)
+            if (pm.getComponentEnabledSetting(receiver) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+                pm.setComponentEnabledSetting(
+                    receiver,
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP,
+                )
             }
         }
     }
