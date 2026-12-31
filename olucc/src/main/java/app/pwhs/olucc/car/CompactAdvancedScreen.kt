@@ -414,24 +414,18 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                     }
                     Spacer(Modifier.height(6.dp))
                     Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            "星号键映射",
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(3.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                "星号键映射",
-                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                             InlineButton("选择应用", { pickerMode = "custom" }, enabled = !busy)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
                             Text(
                                 "当前：${customAppLabel.ifBlank { "未选择" }}",
                                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
@@ -463,24 +457,18 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                     }
                     Spacer(Modifier.height(5.dp))
                     Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            "微信键映射",
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(3.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                "微信键映射",
-                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                             InlineButton("选择应用", { pickerMode = "wechat" }, enabled = !busy)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
                             Text(
                                 "当前：${wechatAppLabel.ifBlank { "未选择" }}",
                                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
