@@ -105,6 +105,7 @@ class WheelKeyAccessibilityService : AccessibilityService() {
 
     private fun handleKey(event: KeyEvent): Boolean {
         if (AppModeStore.saved(this) != AppMode.CAR) return false
+        if (!AdvancedPrefs.takeoverSupportEnabled(this)) return false
         val code = event.keyCode
         // 记录所有按键事件，便于排查键值
         Log.i(TAG, "按键事件 code=$code action=${event.action} repeat=${event.repeatCount} " +

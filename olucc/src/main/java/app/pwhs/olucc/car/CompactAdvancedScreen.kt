@@ -495,10 +495,11 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                     SwitchRow("接管媒体键", mediaTakeover) {
                         val channelOn = WheelKeyAccessibilityService.isEnabled(context)
                         keyChannelOn = channelOn
-                        if (it && !channelOn) {
-                            // 没有无障碍权限：滑一下先亮起，随后弹回关闭，不允许停留在开启态
+                        if (it && (!channelOn || !takeoverSupportEnabled)) {
+                            // 没有无障碍权限 / 接管支持：滑一下先亮起，随后弹回关闭，不允许停留在开启态
                             mediaTakeover = true
-                            message = "按键通道未开启，无法开启接管：请先开启无障碍权限"
+                            message = if (!takeoverSupportEnabled) "请先开启接管支持，再开启接管媒体键"
+                            else "按键通道未开启，无法开启接管：请先开启无障碍权限"
                             scope.launch {
                                 delay(260)
                                 mediaTakeover = false
@@ -831,7 +832,32 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                             } else {
                                 takeoverSupportEnabled = on
                                 AdvancedPrefs.setTakeoverSupportEnabled(context, on)
-                                message = if (on) "接管支持已开启" else "接管支持已关闭"
+                                if (!on) {
+                                    // 关闭接管支持时同步关闭媒体键接管配置，避免界面关闭但残留配置继续生效
+                                    if (mediaTakeover) {
+                                        mediaTakeover = false
+                                        persistWheel()
+                                    }
+                                    message = "接管支持已关闭"
+                                } else {
+                                    message = "接管支持已开启"
+                                }
+                                // 立即让保活服务按新开关状态注销/重新注册媒体键接收器
+                                AdvancedKeepAliveService.start(context)
+                                if (on) {
+                                    scope.launch {
+                                        val ok = withContext(Dispatchers.IO) {
+                                            runCatching { CarToolsNotificationListener.ensureEnabled(context) }.getOrDefault(false)
+                                        }
+                                        if (!ok) message = "接管支持已开启，但通知使用权自动开启失败"
+                                    }
+                                } else {
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            runCatching { CarToolsNotificationListener.disable(context) }
+                                        }
+                                    }
+                                }
                             }
                         }
                         Spacer(Modifier.height(5.dp))

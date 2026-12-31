@@ -70,7 +70,8 @@ object AdvancedPrefs {
      */
     fun keepAliveNeeded(ctx: Context): Boolean {
         if (AppModeStore.saved(ctx) != AppMode.CAR) return false
-        return backgroundEnabled(ctx) || mediaTakeover(ctx) || engineHeatEnabled(ctx) ||
+        val mediaActive = mediaTakeover(ctx) && takeoverSupportEnabled(ctx)
+        return backgroundEnabled(ctx) || mediaActive || engineHeatEnabled(ctx) ||
             passengerEngineHeatEnabled(ctx) || hiCarEnabled(ctx) || carPlayTakeoverEnabled(ctx)
     }
 
@@ -115,7 +116,8 @@ object AdvancedPrefs {
     }
 
     // ---- 功能 6：方向盘 ----
-    fun mediaTakeover(ctx: Context): Boolean = sp(ctx).getBoolean("media_takeover", true)
+    /** 接管媒体键默认关闭，必须由用户显式打开“接管支持 + 接管媒体键”后才生效。 */
+    fun mediaTakeover(ctx: Context): Boolean = sp(ctx).getBoolean("media_takeover", false)
     fun forwardEnabled(ctx: Context): Boolean = sp(ctx).getBoolean("forward_enabled", false)
     fun wechatForwardEnabled(ctx: Context): Boolean = sp(ctx).getBoolean("wechat_forward_enabled", false)
     fun wechatTarget(ctx: Context): String = sp(ctx).getString("wechat_target", "wechat").orEmpty()

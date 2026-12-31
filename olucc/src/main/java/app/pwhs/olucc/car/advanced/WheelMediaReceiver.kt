@@ -29,6 +29,15 @@ class WheelMediaReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         if (AppModeStore.saved(context) != AppMode.CAR) return
+        // 软件开关必须真正控制行为：接管支持、接管媒体键、无障碍按键通道任一未开启都不处理，
+        // 避免手动授权通知监听后即使开关关闭仍继续拦截方向盘按键。
+        val supportOn = AdvancedPrefs.takeoverSupportEnabled(context)
+        val takeoverOn = AdvancedPrefs.mediaTakeover(context)
+        val channelOn = WheelKeyAccessibilityService.isEnabled(context)
+        if (!supportOn || !takeoverOn || !channelOn) {
+            Log.i("CarTools", "收到方向盘媒体键但接管未开启（support=$supportOn takeover=$takeoverOn channel=$channelOn），忽略")
+            return
+        }
         val action = intent?.action ?: return
         when (action) {
             MediaKeyDispatcher.ACTION_CARPLAY_MEDIA -> handleMedia(context, intent)

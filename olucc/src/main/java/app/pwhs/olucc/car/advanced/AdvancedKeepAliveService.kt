@@ -61,7 +61,9 @@ class AdvancedKeepAliveService : Service() {
             stopSelf()
             return
         }
-        runCatching { WheelKeyAccessibilityService.ensureEnabled(this) }
+        if (AdvancedPrefs.takeoverSupportEnabled(this)) {
+            runCatching { WheelKeyAccessibilityService.ensureEnabled(this) }
+        }
         createChannel()
         startForegroundCompat(buildNotification("后台保活运行中"))
         ensureWheelMediaKeys()
@@ -110,11 +112,16 @@ class AdvancedKeepAliveService : Service() {
      *   开启 → 初始化播放器探针、重新注册接收器并刷新可见窗口。
      */
     private fun ensureWheelMediaKeys() {
-        if (!AdvancedPrefs.mediaTakeover(this)) {
+        val supportOn = AdvancedPrefs.takeoverSupportEnabled(this)
+        val takeoverOn = AdvancedPrefs.mediaTakeover(this)
+        if (!supportOn || !takeoverOn) {
             unregisterWheelReceiver()
             runCatching { NeteasePlayback.stop() }
             runCatching { AuxioPlayback.stop() }
-            android.util.Log.i("CarTools", "媒体键接管已关闭：已注销按键接收器")
+            android.util.Log.i(
+                "CarTools",
+                "媒体键接管未开启（接管支持=$supportOn 接管媒体键=$takeoverOn）：已注销按键接收器",
+            )
             return
         }
         MediaKeySetup.ensure(this)
@@ -126,7 +133,7 @@ class AdvancedKeepAliveService : Service() {
         val resynced = WheelKeyAccessibilityService.requestResync()
         android.util.Log.i(
             "CarTools",
-            "媒体键接管已开启：按键接收器已注册（无障碍=${WheelKeyAccessibilityService.isEnabled(this)} resync=$resynced）",
+            "媒体键接管已开启：按键接收器已注册（接管支持=$supportOn 接管媒体键=$takeoverOn 无障碍=${WheelKeyAccessibilityService.isEnabled(this)} resync=$resynced）",
         )
     }
 

@@ -41,12 +41,12 @@ export default {
     }
 
     const packageName = env.PACKAGE_NAME || "app.pwhs.universalinstaller";
-    const versionName = env.VERSION_NAME || "1.22.9";
-    const versionCode = Number.parseInt(env.VERSION_CODE || "2111", 10);
-    const apkFile = env.APK_FILE || "olucc-install-car-tv-v1.22.9-gate27-platform.apk";
+    const versionName = env.VERSION_NAME || "1.22.11";
+    const versionCode = Number.parseInt(env.VERSION_CODE || "2113", 10);
+    const apkFile = env.APK_FILE || "olucc-install-car-tv-v1.22.11-gate29-platform.apk";
     const changelog =
       env.CHANGELOG ||
-      "1.22.9：修正方向盘媒体键无法切换本地第三方播放器（优先 HiCar，其次本地三方，失败不误伤原车）；接管支持自动补齐通知使用权；去重静态/动态重复接收器。";
+      "1.22.11：修正接管支持/接管媒体键关闭后方向盘按键仍生效的问题，开关严格生效；接管支持开启/关闭自动授权/撤销通知使用权；平台版直接声明媒体会话控制权限，无需手动 adb 授权。";
     const publishedAt = env.PUBLISHED_AT || "2026-12-31";
     const publicBase = (env.PUBLIC_BASE_URL || url.origin).replace(/\/+$/, "");
 

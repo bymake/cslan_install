@@ -46,13 +46,11 @@ class CarToolsApp : io.github.gcbond.openhc.OpenHcApp() {
         // 若进程启动时还不是车机模式，这里补做 OpenHC 运行时初始化（幂等）。
         ensureRuntimeInitialized()
 
-        // 已授权 WRITE_SECURE_SETTINGS 时，车机重启后自动恢复无障碍按键通道
-        runCatching {
-            WheelKeyAccessibilityService.ensureEnabled(this)
-        }.onFailure { Log.w(TAG, "无障碍按键通道自动恢复失败：${it.javaClass.simpleName}: ${it.message}") }
-
-        // 已开启接管支持时，顺带补齐通知使用权（读取活动 MediaSession 派发本地第三方播放器）
+        // 只有用户开启「接管支持」后才自动恢复无障碍按键通道和通知使用权
         if (AdvancedPrefs.takeoverSupportEnabled(this)) {
+            runCatching {
+                WheelKeyAccessibilityService.ensureEnabled(this)
+            }.onFailure { Log.w(TAG, "无障碍按键通道自动恢复失败：${it.javaClass.simpleName}: ${it.message}") }
             runCatching {
                 CarToolsNotificationListener.ensureEnabled(this)
             }.onFailure { Log.w(TAG, "通知使用权自动恢复失败：${it.javaClass.simpleName}: ${it.message}") }

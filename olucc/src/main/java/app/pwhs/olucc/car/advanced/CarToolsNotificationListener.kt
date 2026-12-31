@@ -51,7 +51,6 @@ class CarToolsNotificationListener : NotificationListenerService() {
             ComponentName(context.applicationContext, CarToolsNotificationListener::class.java)
 
         fun isEnabled(context: Context): Boolean {
-            if (connected) return true
             val app = context.applicationContext
             val cur = runCatching {
                 Settings.Secure.getString(app.contentResolver, SECURE_ENABLED_NOTIFICATION_LISTENERS)
@@ -91,6 +90,31 @@ class CarToolsNotificationListener : NotificationListenerService() {
             }.getOrDefault(false)
             Log.i(TAG, "自动补齐通知使用权监听：putString=$ok")
             return ok || isEnabled(app)
+        }
+
+        /** 关闭接管支持时撤销本应用的通知使用权监听，避免开关关闭后仍残留读取媒体会话的能力。 */
+        fun disable(context: Context): Boolean {
+            val app = context.applicationContext
+            val comp = componentName(app)
+            val flat = comp.flattenToString()
+            val short = comp.flattenToShortString()
+            val full = "${app.packageName}/${CarToolsNotificationListener::class.java.name}"
+            val cur = runCatching {
+                Settings.Secure.getString(app.contentResolver, SECURE_ENABLED_NOTIFICATION_LISTENERS)
+            }.getOrNull().orEmpty()
+            val parts = cur.split(':')
+                .filter { it.isNotBlank() && it != "null" && it != flat && it != short && it != full }
+            val value = parts.joinToString(":")
+            val ok = runCatching {
+                Settings.Secure.putString(
+                    app.contentResolver,
+                    SECURE_ENABLED_NOTIFICATION_LISTENERS,
+                    value,
+                )
+            }.getOrDefault(false)
+            connected = false
+            Log.i(TAG, "已撤销通知使用权监听：putString=$ok")
+            return ok || !isEnabled(app)
         }
     }
 }
