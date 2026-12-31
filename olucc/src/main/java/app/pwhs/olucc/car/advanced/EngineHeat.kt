@@ -147,53 +147,77 @@ object EngineHeat {
 
     // ------------------------------------------------------------------
     // 联动：每 1s 轮询一次（由保活服务的后台线程驱动）
+    // 主驾 zone=0、副驾 zone=1，各自独立开关/档位/点火周期状态
     // ------------------------------------------------------------------
 
-    @Volatile
-    private var sinceMs = 0L
+    private class SeatLatch {
+        var sinceMs = 0L
+        var appliedThisRun = false
+        fun reset() {
+            sinceMs = 0L
+            appliedThisRun = false
+        }
+    }
 
-    @Volatile
-    private var appliedThisRun = false
+    private val driverLatch = SeatLatch()
+    private val passengerLatch = SeatLatch()
 
     /** 保活服务每秒调一次。 */
     fun pollOnce(context: Context) {
-        // 高级页滑动开关关闭 → 不执行，并重置本轮累计
-        if (!AdvancedPrefs.engineHeatEnabled(context)) {
-            if (sinceMs != 0L) {
+        val driverOn = AdvancedPrefs.engineHeatEnabled(context)
+        val passengerOn = AdvancedPrefs.passengerEngineHeatEnabled(context)
+        if (!driverOn && !passengerOn) {
+            if (driverLatch.sinceMs != 0L || passengerLatch.sinceMs != 0L) {
                 Log.i(TAG, "座椅加热联动开关已关闭，重置")
             }
-            sinceMs = 0L
-            appliedThisRun = false
+            driverLatch.reset()
+            passengerLatch.reset()
             return
         }
         val rpm = readRpm()
         val now = SystemClock.elapsedRealtime()
+        pollSeat(context, rpm, now, driverOn, 0, "主驾", driverLatch)
+        pollSeat(context, rpm, now, passengerOn, 1, "副驾", passengerLatch)
+    }
+
+    private fun pollSeat(
+        context: Context,
+        rpm: Float?,
+        now: Long,
+        enabled: Boolean,
+        zone: Int,
+        label: String,
+        latch: SeatLatch,
+    ) {
+        if (!enabled) {
+            if (latch.sinceMs != 0L) Log.i(TAG, "${label}座椅加热联动开关已关闭，重置")
+            latch.reset()
+            return
+        }
         if (rpm == null || rpm < RPM_THRESHOLD) {
-            if (sinceMs != 0L) {
-                Log.i(TAG, "转速 $rpm < ${RPM_THRESHOLD.toInt()}，通电周期结束，重置座椅加热联动")
+            if (latch.sinceMs != 0L) {
+                Log.i(TAG, "转速 $rpm < ${RPM_THRESHOLD.toInt()}，通电周期结束，重置${label}座椅加热联动")
             }
-            sinceMs = 0L
-            appliedThisRun = false
+            latch.reset()
             return
         }
-        if (sinceMs == 0L) {
-            sinceMs = now
-            Log.i(TAG, "rpm ${rpm.toInt()}, heat in ${HOLD_MS / 1000}s")
+        if (latch.sinceMs == 0L) {
+            latch.sinceMs = now
+            Log.i(TAG, "${label} rpm ${rpm.toInt()}, heat in ${HOLD_MS / 1000}s")
             return
         }
-        if (!appliedThisRun && now - sinceMs >= HOLD_MS) {
-            appliedThisRun = true
-            Log.i(TAG, apply(context, rpm))
+        if (!latch.appliedThisRun && now - latch.sinceMs >= HOLD_MS) {
+            latch.appliedThisRun = true
+            val level = if (zone == 0) AdvancedPrefs.engineHeatLevel(context)
+            else AdvancedPrefs.passengerEngineHeatLevel(context)
+            Log.i(TAG, applySeat(context, rpm, zone, label, level))
         }
     }
 
-    /** 转速保持 5 秒 → 联动车机座椅加热开关，打开配置的 1/2/3 档，返回写日志用的一行结果。 */
-    fun apply(context: Context, rpm: Float): String {
-        if (!AdvancedPrefs.engineHeatEnabled(context)) {
-            return "座椅加热联动开关关闭，不执行"
-        }
-        val level = AdvancedPrefs.engineHeatLevel(context).coerceIn(1, 3)
-        val ok = SeatHeat.setDisplay(context, level, zone = 0)
-        return "转速 ${rpm.toInt()} 保持 ${HOLD_MS / 1000} 秒，打开主驾座椅加热 ${level}档（联动车机开关）${if (ok) "成功" else "失败"}"
+    /** 转速保持 5 秒 → 打开对应座位配置的 1/2/3 档，返回写日志用的一行结果。 */
+    fun applySeat(context: Context, rpm: Float, zone: Int, label: String, levelRaw: Int): String {
+        val level = levelRaw.coerceIn(1, 3)
+        val ok = SeatHeat.setDisplay(context, level, zone = zone)
+        return "转速 ${rpm.toInt()} 保持 ${HOLD_MS / 1000} 秒，打开${label}座椅加热 ${level}档（联动车机开关）${if (ok) "成功" else "失败"}"
     }
 }

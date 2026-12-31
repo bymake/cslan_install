@@ -141,7 +141,7 @@ object VisteonHvac {
     // tx 26 / tx 27
     // ------------------------------------------------------------------
 
-    /** tx 26 setSeatHeatVentLevel：level 是线值（1=关、2=1档、3=2档、4=3档），zone 0=主驾。 */
+    /** tx 26 setSeatHeatVentLevel：level 是线值（1=关、2=1档、3=2档、4=3档），zone 0=主驾、1=副驾。 */
     fun setSeatHeatVentLevel(context: Context, level: Int, zone: Int = 0): Boolean {
         val binder = ensure(context) ?: return false
         val data = Parcel.obtain()

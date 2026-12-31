@@ -71,7 +71,7 @@ object AdvancedPrefs {
     fun keepAliveNeeded(ctx: Context): Boolean {
         if (AppModeStore.saved(ctx) != AppMode.CAR) return false
         return backgroundEnabled(ctx) || mediaTakeover(ctx) || engineHeatEnabled(ctx) ||
-            hiCarEnabled(ctx) || carPlayTakeoverEnabled(ctx)
+            passengerEngineHeatEnabled(ctx) || hiCarEnabled(ctx) || carPlayTakeoverEnabled(ctx)
     }
 
     // ---- 网络调试（手动开启本机 adbd TCP 5555，从 HiCarBridge 抽出的独立功能） ----
@@ -123,11 +123,20 @@ object AdvancedPrefs {
     fun customTarget(ctx: Context): String = sp(ctx).getString("custom_target", "seat_heat").orEmpty()
     fun customAppPackage(ctx: Context): String = sp(ctx).getString("custom_app_package", "").orEmpty()
     fun customAppLabel(ctx: Context): String = sp(ctx).getString("custom_app_label", "").orEmpty()
+    fun wechatAppPackage(ctx: Context): String = sp(ctx).getString("wechat_app_package", "").orEmpty()
+    fun wechatAppLabel(ctx: Context): String = sp(ctx).getString("wechat_app_label", "").orEmpty()
 
     fun saveCustomApp(ctx: Context, packageName: String, label: String) {
         sp(ctx).edit()
             .putString("custom_app_package", packageName)
             .putString("custom_app_label", label)
+            .commit()
+    }
+
+    fun saveWeChatApp(ctx: Context, packageName: String, label: String) {
+        sp(ctx).edit()
+            .putString("wechat_app_package", packageName)
+            .putString("wechat_app_label", label)
             .commit()
     }
 
@@ -150,9 +159,12 @@ object AdvancedPrefs {
             .commit()
     }
 
-    // ---- 功能 9：座椅加热联动 ----
+    // ---- 功能 9：座椅加热联动（主驾 / 副驾各自独立开关与档位） ----
     fun engineHeatEnabled(ctx: Context): Boolean = sp(ctx).getBoolean("engine_heat_seat_enabled", false)
     fun engineHeatLevel(ctx: Context): Int = sp(ctx).getInt("engine_heat_seat_level", 1)
+    fun passengerEngineHeatEnabled(ctx: Context): Boolean =
+        sp(ctx).getBoolean("passenger_engine_heat_enabled", false)
+    fun passengerEngineHeatLevel(ctx: Context): Int = sp(ctx).getInt("passenger_engine_heat_level", 1)
     fun tempLinkEnabled(ctx: Context): Boolean = sp(ctx).getBoolean("temp_link_enabled", true)
     fun tempThreshold(ctx: Context): Float = sp(ctx).getFloat("temp_threshold_c", 10f)
     fun lastOutsideTemp(ctx: Context): Float? =
@@ -170,6 +182,13 @@ object AdvancedPrefs {
             .putInt("engine_heat_seat_level", engineHeatLevel)
             .putBoolean("temp_link_enabled", tempLinkEnabled)
             .putFloat("temp_threshold_c", tempThreshold)
+            .commit()
+    }
+
+    fun savePassengerSeat(ctx: Context, enabled: Boolean, level: Int) {
+        sp(ctx).edit()
+            .putBoolean("passenger_engine_heat_enabled", enabled)
+            .putInt("passenger_engine_heat_level", level)
             .commit()
     }
 

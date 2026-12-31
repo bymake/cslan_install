@@ -74,7 +74,6 @@ import androidx.tv.material3.Text
 import app.pwhs.olucc.car.advanced.AdvancedKeepAliveService
 import app.pwhs.olucc.car.advanced.AdvancedPrefs
 import app.pwhs.olucc.car.advanced.CarPlayTakeover
-import app.pwhs.olucc.car.advanced.CarSignals
 import app.pwhs.olucc.car.advanced.MediaKeyDispatcher
 import app.pwhs.olucc.car.advanced.NetworkDebug
 import app.pwhs.olucc.car.advanced.WheelCustomApp
@@ -90,14 +89,9 @@ import kotlinx.coroutines.withContext
 /**
  * 竖屏「高级」页。
  * - 方向盘媒体键、按键映射与自启动配置
- * - 转速联动座椅加热与本地车况显示
- * - 后台任务、CarPlay 接管、HiCar 开关
+ * - 转速联动主驾/副驾座椅加热
+ * - 系统后台保活、网络调试、CarPlay 接管、HiCar 开关
  */
-/** 一次刷新中从车机读取到的本地车况。 */
-private data class LocalSignals(
-    val temp: CarSignals.Signal,
-    val rpm: CarSignals.Signal,
-)
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -123,16 +117,36 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             },
         )
     }
-    // 应用选择弹窗：null=关闭，"custom"=*键映射，"autostart"=自启动
+    // 微信键映射（188）：开关开启且已选应用时映射到目标应用；关闭时不参与原有微信键逻辑
+    val storedWeChatTarget = AdvancedPrefs.wechatTarget(context)
+    var wechatForwardEnabled by remember {
+        mutableStateOf(AdvancedPrefs.wechatForwardEnabled(context) && initialKeyChannelOn)
+    }
+    var wechatTarget by remember { mutableStateOf(storedWeChatTarget) }
+    var wechatAppPackage by remember {
+        mutableStateOf(
+            AdvancedPrefs.wechatAppPackage(context).ifBlank {
+                if (storedWeChatTarget.startsWith("pkg:")) storedWeChatTarget.removePrefix("pkg:").trim() else ""
+            },
+        )
+    }
+    var wechatAppLabel by remember {
+        mutableStateOf(
+            AdvancedPrefs.wechatAppLabel(context).ifBlank {
+                WheelCustomApp.labelForPackage(context, wechatAppPackage)
+            },
+        )
+    }
+    // 应用选择弹窗：null=关闭，"custom"=*键映射，"wechat"=微信键映射，"autostart"=自启动
     var pickerMode by remember { mutableStateOf<String?>(null) }
     var userApps by remember { mutableStateOf<List<WheelCustomApp.AppEntry>>(emptyList()) }
     var userAppsLoaded by remember { mutableStateOf(false) }
 
-    // 功能 02：座椅加热 —— 转速≥400 保持 5 秒自动开启座椅加热（1/2/3 档），滑动开关控制执行
-    var outsideTempText by remember { mutableStateOf("--") }
-    var engineRpmText by remember { mutableStateOf("--") }
+    // 功能 02：座椅加热 —— 转速≥400 保持 5 秒自动开启主驾/副驾座椅加热（1/2/3 档），各自独立开关与档位
     var engineHeatEnabled by remember { mutableStateOf(AdvancedPrefs.engineHeatEnabled(context)) }
     var engineHeatLevel by remember { mutableStateOf(AdvancedPrefs.engineHeatLevel(context).coerceIn(1, 3)) }
+    var passengerHeatEnabled by remember { mutableStateOf(AdvancedPrefs.passengerEngineHeatEnabled(context)) }
+    var passengerHeatLevel by remember { mutableStateOf(AdvancedPrefs.passengerEngineHeatLevel(context).coerceIn(1, 3)) }
     fun persistSeatLink() {
         AdvancedPrefs.saveSeat(
             context,
@@ -141,6 +155,9 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             AdvancedPrefs.tempLinkEnabled(context),
             AdvancedPrefs.tempThreshold(context),
         )
+    }
+    fun persistPassengerSeat() {
+        AdvancedPrefs.savePassengerSeat(context, passengerHeatEnabled, passengerHeatLevel)
     }
 
     // 功能 03：自启动（可添加多行；每行：选择应用 / 应用名称 / 滑动开关 / 删除）
@@ -168,7 +185,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
     var takeoverSupportEnabled by remember { mutableStateOf(AdvancedPrefs.takeoverSupportEnabled(context)) }
     // CarPlay 接管：透明 Activity 占住任务栈，倒车退出后恢复原车 CarPlay 焦点
     var carPlayTakeoverEnabled by remember { mutableStateOf(AdvancedPrefs.carPlayTakeoverEnabled(context)) }
-    // HiCar（内置 OpenHC）：后台任务下方的滑动开关；只开关 HiCar，不自动跳转界面
+    // HiCar（内置 OpenHC）：系统下方的滑动开关；只开关 HiCar，不自动跳转界面
     var hiCarEnabled by remember { mutableStateOf(AdvancedPrefs.hiCarEnabled(context)) }
 
     fun friendlyError(err: Throwable?): String =
@@ -177,7 +194,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
     fun persistWheel() {
         AdvancedPrefs.saveWheel(
             context, mediaTakeover, forwardEnabled,
-            AdvancedPrefs.wechatForwardEnabled(context), AdvancedPrefs.wechatTarget(context),
+            wechatForwardEnabled, wechatTarget,
             customForwardEnabled, customTarget,
         )
     }
@@ -191,9 +208,11 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                 if (!enabled) {
                     mediaTakeover = false
                     customForwardEnabled = false
+                    wechatForwardEnabled = false
                 } else {
                     mediaTakeover = AdvancedPrefs.mediaTakeover(context)
                     customForwardEnabled = AdvancedPrefs.customForwardEnabled(context)
+                    wechatForwardEnabled = AdvancedPrefs.wechatForwardEnabled(context)
                 }
             }
             delay(1000)
@@ -212,45 +231,6 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    fun formatRpm(signal: CarSignals.Signal): String = when {
-        signal.value == null -> "未上报"
-        signal.isLive -> "${signal.value.toInt()} rpm"
-        else -> "${signal.value.toInt()} rpm（静态）"
-    }
-
-    /** 本地读取车况。 */
-    fun refreshStatus() {
-        if (busy) return
-        scope.launch {
-            busy = true
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val localTemp = CarSignals.readOutsideTemperatureSignal(context)
-                    val localRpm = CarSignals.readEngineRpmSignal(context)
-                    LocalSignals(localTemp, localRpm)
-                }
-            }
-            busy = false
-            val err = result.exceptionOrNull()
-            if (err != null) {
-                message = "读取车况失败：${friendlyError(err)}"
-            } else {
-                val signals = result.getOrThrow()
-                val tempValue = signals.temp.value
-                if (tempValue != null) {
-                    outsideTempText = "${tempValue}°C"
-                    AdvancedPrefs.saveOutsideTemp(context, tempValue)
-                } else {
-                    outsideTempText = "--"
-                }
-                engineRpmText = formatRpm(signals.rpm)
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        refreshStatus()
-    }
     LaunchedEffect(message, busy) {
         if (message.isBlank() || busy) return@LaunchedEffect
         delay(if (isErrorText(message)) 5000L else 2500L)
@@ -264,18 +244,9 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             if (!enabled) {
                 mediaTakeover = false
                 customForwardEnabled = false
+                wechatForwardEnabled = false
             }
             delay(2000)
-        }
-    }
-    // 高级页车况实时刷新：每 5 秒轮询一次最新转速并更新显示
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(5000)
-            val rpmSignal = withContext(Dispatchers.IO) {
-                runCatching { CarSignals.readEngineRpmSignal(context) }.getOrNull()
-            }
-            if (rpmSignal != null) engineRpmText = formatRpm(rpmSignal)
         }
     }
 
@@ -291,37 +262,57 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
     }
 
     pickerMode?.let { mode ->
-        val pickerSelected = if (mode == "autostart") {
-            autoStartRules.getOrNull(autoPickerIndex)?.packageName.orEmpty()
-        } else customAppPackage
+        val pickerSelected = when (mode) {
+            "autostart" -> autoStartRules.getOrNull(autoPickerIndex)?.packageName.orEmpty()
+            "wechat" -> wechatAppPackage
+            else -> customAppPackage
+        }
         AppPickerDialog(
             apps = userApps,
             loaded = userAppsLoaded,
             selectedPackage = pickerSelected,
-            title = if (mode == "autostart") "选择自启动应用" else "选择 *键映射应用",
-            subtitle = if (mode == "autostart") "仅显示用户安装的应用；开机自动打开该应用"
-            else "仅显示用户安装的应用；选择后按方向盘 *键打开该应用",
+            title = when (mode) {
+                "autostart" -> "选择自启动应用"
+                "wechat" -> "选择微信键映射应用"
+                else -> "选择 *键映射应用"
+            },
+            subtitle = when (mode) {
+                "autostart" -> "仅显示用户安装的应用；开机自动打开该应用"
+                "wechat" -> "仅显示用户安装的应用；微信键映射开启后按 188 微信键打开该应用"
+                else -> "仅显示用户安装的应用；选择后按方向盘 *键打开该应用"
+            },
             onSelect = { app ->
-                if (mode == "autostart") {
-                    val idx = autoPickerIndex
-                    if (idx in autoStartRules.indices) {
-                        autoStartRules = autoStartRules.toMutableList().also {
-                            it[idx] = it[idx].copy(packageName = app.packageName, label = app.label)
+                when (mode) {
+                    "autostart" -> {
+                        val idx = autoPickerIndex
+                        if (idx in autoStartRules.indices) {
+                            autoStartRules = autoStartRules.toMutableList().also {
+                                it[idx] = it[idx].copy(packageName = app.packageName, label = app.label)
+                            }
+                            persistAutoStart()
+                            message = "自启动应用已设为：${app.label}"
                         }
-                        persistAutoStart()
-                        message = "自启动应用已设为：${app.label}"
                     }
-                } else {
-                    customAppPackage = app.packageName
-                    customAppLabel = app.label
-                    val channelOn = WheelKeyAccessibilityService.isEnabled(context)
-                    keyChannelOn = channelOn
-                    customForwardEnabled = channelOn
-                    customTarget = "pkg:${app.packageName}"
-                    AdvancedPrefs.saveCustomApp(context, app.packageName, app.label)
-                    persistWheel()
-                    message = if (channelOn) "*键映射已设为：${app.label}（按方向盘 *键打开）"
-                    else "*键映射已设为：${app.label}（按键通道未开启，未启用转发）"
+                    "wechat" -> {
+                        wechatAppPackage = app.packageName
+                        wechatAppLabel = app.label
+                        wechatTarget = "pkg:${app.packageName}"
+                        AdvancedPrefs.saveWeChatApp(context, app.packageName, app.label)
+                        persistWheel()
+                        message = "微信键映射已设为：${app.label}"
+                    }
+                    else -> {
+                        customAppPackage = app.packageName
+                        customAppLabel = app.label
+                        val channelOn = WheelKeyAccessibilityService.isEnabled(context)
+                        keyChannelOn = channelOn
+                        customForwardEnabled = channelOn
+                        customTarget = "pkg:${app.packageName}"
+                        AdvancedPrefs.saveCustomApp(context, app.packageName, app.label)
+                        persistWheel()
+                        message = if (channelOn) "*键映射已设为：${app.label}（按方向盘 *键打开）"
+                        else "*键映射已设为：${app.label}（按键通道未开启，未启用转发）"
+                    }
                 }
                 pickerMode = null
                 autoPickerIndex = -1
@@ -352,32 +343,6 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             item { SectionTitle(code = "01", title = "方向盘", caption = "媒体键 · 快捷键") }
             item {
                 SectionCard("媒体键与快捷键") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AdvButton("上一首", {
-                            runAction("上一首") {
-                                val channel = MediaKeyDispatcher.dispatchFromUi(context, "previous")
-                                "上一首：${channel.ifBlank { "已执行" }}"
-                            }
-                        }, enabled = !busy, compact = true, primary = false, modifier = Modifier.weight(1f))
-                        AdvButton("下一首", {
-                            runAction("下一首") {
-                                val channel = MediaKeyDispatcher.dispatchFromUi(context, "next")
-                                "下一首：${channel.ifBlank { "已执行" }}"
-                            }
-                        }, enabled = !busy, compact = true, primary = false, modifier = Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AdvButton("188 微信键", {
-                            runAction("188 微信键") {
-                                WheelCustomApp.triggerWeChatKey(context, "ui-button")
-                            }
-                        }, enabled = !busy, compact = true, primary = false, modifier = Modifier.weight(1f))
-                        AdvButton("*键映射", {
-                            pickerMode = "custom"
-                        }, enabled = !busy, compact = true, primary = false, modifier = Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(6.dp))
                     SwitchRow("接管媒体键", mediaTakeover) {
                         val channelOn = WheelKeyAccessibilityService.isEnabled(context)
                         keyChannelOn = channelOn
@@ -406,12 +371,38 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                     // 车机只把自身应用接在方向盘按键上，第三方播放器收不到按键，
                     // 需要通过无障碍服务在系统层拦截。
                     Text(
-                        if (keyChannelOn) "按键通道：已开启" else "按键通道：未开启",
+                        if (keyChannelOn) "按键通道：已开启" else "按键通道：已关闭",
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
                         color = if (keyChannelOn) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.error,
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AdvButton("上一首", {
+                            runAction("上一首") {
+                                val channel = MediaKeyDispatcher.dispatchFromUi(context, "previous")
+                                "上一首：${channel.ifBlank { "已执行" }}"
+                            }
+                        }, enabled = !busy, compact = true, primary = false, modifier = Modifier.weight(1f))
+                        AdvButton("下一首", {
+                            runAction("下一首") {
+                                val channel = MediaKeyDispatcher.dispatchFromUi(context, "next")
+                                "下一首：${channel.ifBlank { "已执行" }}"
+                            }
+                        }, enabled = !busy, compact = true, primary = false, modifier = Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AdvButton("微信键", {
+                            runAction("微信键") {
+                                WheelCustomApp.triggerWeChatKey(context, "ui-button")
+                            }
+                        }, enabled = !busy, compact = true, primary = false, modifier = Modifier.weight(1f))
+                        AdvButton("*键映射", {
+                            pickerMode = "custom"
+                        }, enabled = !busy, compact = true, primary = false, modifier = Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         "Ranger 国产 游骑侠 专用功能",
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
@@ -442,18 +433,60 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        AdvButton(
-                            "选择应用",
-                            { pickerMode = "custom" },
-                            enabled = !busy,
-                            compact = true,
-                            primary = false,
-                        )
+                        InlineButton("选择应用", { pickerMode = "custom" }, enabled = !busy)
                         Text(
                             "当前：${customAppLabel.ifBlank { "未选择" }}",
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
                             fontWeight = if (customAppLabel.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
                             color = if (customAppLabel.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Spacer(Modifier.height(7.dp))
+                    SwitchRow("微信键映射", wechatForwardEnabled) { on ->
+                        if (on) {
+                            val channelOn = WheelKeyAccessibilityService.isEnabled(context)
+                            keyChannelOn = channelOn
+                            if (!channelOn) {
+                                wechatForwardEnabled = true
+                                message = "按键通道未开启，无法开启微信键映射：请先开启无障碍权限"
+                                scope.launch {
+                                    delay(260)
+                                    wechatForwardEnabled = false
+                                }
+                                return@SwitchRow
+                            }
+                            if (wechatAppPackage.isBlank()) {
+                                wechatForwardEnabled = true
+                                message = "请先选择微信键映射应用"
+                                scope.launch {
+                                    delay(260)
+                                    wechatForwardEnabled = false
+                                }
+                                return@SwitchRow
+                            }
+                        }
+                        wechatForwardEnabled = on
+                        persistWheel()
+                        message = if (on) "微信键映射已开启：${wechatAppLabel.ifBlank { wechatAppPackage }}"
+                        else "微信键映射已关闭（不参与原有微信键逻辑）"
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "微信键映射",
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        InlineButton("选择应用", { pickerMode = "wechat" }, enabled = !busy)
+                        Text(
+                            "当前：${wechatAppLabel.ifBlank { "未选择" }}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                            fontWeight = if (wechatAppLabel.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
+                            color = if (wechatAppLabel.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
                             else MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -470,111 +503,52 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                 }
             }
 
-item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · 自动加热") }
-                item {
-                    SectionCard("转速联动") {
-                        // 车况一行显示：室外温度 xx°  发动机转速 xxxx
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "室外温度",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                outsideTempText,
-                                style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp),
-                                fontWeight = FontWeight.Bold,
-                                color = if (outsideTempText == "--") MaterialTheme.colorScheme.onSurfaceVariant
-                                else MaterialTheme.colorScheme.primary,
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                "发动机转速",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                engineRpmText,
-                                style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp),
-                                fontWeight = FontWeight.Bold,
-                                color = if (engineRpmText == "--" || engineRpmText == "未上报")
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                else MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        Spacer(Modifier.height(7.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "启动自动座椅加热",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    if (engineHeatEnabled) "启动自动开启座椅加热 ${engineHeatLevel} 档"
-                                    else "已关闭：不执行自动座椅加热",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.5.sp, lineHeight = 13.sp),
-                                    color = if (engineHeatEnabled) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+            item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · 自动加热") }
+            item {
+                SectionCard("转速联动") {
+                    SeatHeatBlock(
+                        title = "主驾座椅加热",
+                        enabled = engineHeatEnabled,
+                        level = engineHeatLevel,
+                        onEnabledChange = { on ->
+                            engineHeatEnabled = on
+                            persistSeatLink()
+                            if (on) {
+                                AdvancedKeepAliveService.start(context)
+                                message = "主驾座椅加热已开启：启动自动开启 ${engineHeatLevel} 档"
+                            } else {
+                                message = "主驾座椅加热已关闭，不执行"
                             }
-                            TouchSwitch(
-                                checked = engineHeatEnabled,
-                                onCheckedChange = { on ->
-                                    engineHeatEnabled = on
-                                    persistSeatLink()
-                                    if (on) {
-                                        AdvancedKeepAliveService.start(context)
-                                        message = "座椅加热已开启：启动自动开启座椅加热 ${engineHeatLevel} 档"
-                                    } else {
-                                        message = "座椅加热已关闭，不执行"
-                                    }
-                                },
-                                compact = true,
-                            )
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "联动车机座椅加热开关",
-                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                            )
-                            (1..3).forEach { lv ->
-                                AdvChip("${lv}档", engineHeatLevel == lv, {
-                                    engineHeatLevel = lv
-                                    persistSeatLink()
-                                    message = "座椅加热档位：${lv}档"
-                                })
+                        },
+                        onLevelChange = { lv ->
+                            engineHeatLevel = lv
+                            persistSeatLink()
+                            message = "主驾座椅加热档位：${lv}档"
+                        },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SeatHeatBlock(
+                        title = "副驾座椅加热",
+                        enabled = passengerHeatEnabled,
+                        level = passengerHeatLevel,
+                        onEnabledChange = { on ->
+                            passengerHeatEnabled = on
+                            persistPassengerSeat()
+                            if (on) {
+                                AdvancedKeepAliveService.start(context)
+                                message = "副驾座椅加热已开启：启动自动开启 ${passengerHeatLevel} 档"
+                            } else {
+                                message = "副驾座椅加热已关闭，不执行"
                             }
-                        }
-                    }
+                        },
+                        onLevelChange = { lv ->
+                            passengerHeatLevel = lv
+                            persistPassengerSeat()
+                            message = "副驾座椅加热档位：${lv}档"
+                        },
+                    )
                 }
+            }
                 item { SectionTitle(code = "03", title = "自启动", caption = "开机自动打开应用") }
                 item {
                     SectionCard("自启动应用") {
@@ -647,93 +621,75 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                         )
                     }
                 }
-                item { SectionTitle(code = "SYS", title = "后台任务", caption = "后台保活 · 网络调试 · Hicar") }
+                item { SectionTitle(code = "04", title = "系统") }
                 item {
                     SectionCard("后台运行") {
-                        Column(Modifier.fillMaxWidth()) {
-                            SwitchRow("后台保活", backgroundEnabled) {
-                                backgroundEnabled = it
-                                AdvancedPrefs.setBackgroundEnabled(context, it)
-                                if (it) {
-                                    AdvancedKeepAliveService.start(context)
-                                    message = "后台保活已开启"
-                                } else {
-                                    if (!AdvancedPrefs.keepAliveNeeded(context)) {
-                                        AdvancedKeepAliveService.stop(context)
-                                    }
-                                    message = "后台保活已关闭"
+                        StatusSwitchRow(
+                            label = "后台保活",
+                            checked = backgroundEnabled,
+                            extra = if (backgroundEnabled && !notificationsAllowed) " · 通知权限未授权" else "",
+                        ) { on ->
+                            backgroundEnabled = on
+                            AdvancedPrefs.setBackgroundEnabled(context, on)
+                            if (on) {
+                                AdvancedKeepAliveService.start(context)
+                                message = "后台保活已开启"
+                            } else {
+                                if (!AdvancedPrefs.keepAliveNeeded(context)) {
+                                    AdvancedKeepAliveService.stop(context)
                                 }
-                            }
-                            Text(
-                                "保活状态：${if (backgroundEnabled) "已开启" else "已关闭"}${if (backgroundEnabled && !notificationsAllowed) " · 通知权限未授权" else ""}",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-                                color = if (backgroundEnabled) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                            )
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Column(Modifier.fillMaxWidth()) {
-                            SwitchRow("网络调试", networkDebugEnabled) { on ->
-                                networkDebugEnabled = on
-                                AdvancedPrefs.setNetworkDebugEnabled(context, on)
-                                scope.launch {
-                                    val result = withContext(Dispatchers.IO) {
-                                        runCatching { NetworkDebug.apply(context, on) }
-                                    }
-                                    message = result.fold(
-                                        onSuccess = {
-                                            if (on) "网络调试已开启（ADB TCP 5555）" else "网络调试已关闭"
-                                        },
-                                        onFailure = { "网络调试失败：${friendlyError(it)}" },
-                                    )
-                                }
+                                message = "后台保活已关闭"
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Column(Modifier.fillMaxWidth()) {
-                            SwitchRow("接管支持", takeoverSupportEnabled) { on ->
-                                takeoverSupportEnabled = on
-                                AdvancedPrefs.setTakeoverSupportEnabled(context, on)
-                                message = if (on) "接管支持已开启（功能预留）"
-                                else "接管支持已关闭（功能预留）"
+                        Spacer(Modifier.height(5.dp))
+                        StatusSwitchRow("网络调试", networkDebugEnabled) { on ->
+                            networkDebugEnabled = on
+                            AdvancedPrefs.setNetworkDebugEnabled(context, on)
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching { NetworkDebug.apply(context, on) }
+                                }
+                                message = result.fold(
+                                    onSuccess = {
+                                        if (on) "网络调试已开启（ADB TCP 5555）" else "网络调试已关闭"
+                                    },
+                                    onFailure = { "网络调试失败：${friendlyError(it)}" },
+                                )
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Column(Modifier.fillMaxWidth()) {
-                            SwitchRow("CarPlay接管", carPlayTakeoverEnabled) {
-                                carPlayTakeoverEnabled = it
-                                AdvancedPrefs.setCarPlayTakeoverEnabled(context, it)
-                                if (it) {
-                                    AdvancedKeepAliveService.start(context)
-                                    CarPlayTakeover.apply(context)
-                                    message = "CarPlay 接管已开启"
-                                } else {
-                                    CarPlayTakeover.shutdown()
-                                    if (!AdvancedPrefs.keepAliveNeeded(context)) {
-                                        AdvancedKeepAliveService.stop(context)
-                                    }
-                                    message = "CarPlay 接管已关闭"
+                        Spacer(Modifier.height(5.dp))
+                        StatusSwitchRow("接管支持", takeoverSupportEnabled) { on ->
+                            takeoverSupportEnabled = on
+                            AdvancedPrefs.setTakeoverSupportEnabled(context, on)
+                            message = if (on) "接管支持已开启（功能预留）"
+                            else "接管支持已关闭（功能预留）"
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        StatusSwitchRow("CarPlay接管", carPlayTakeoverEnabled) { on ->
+                            carPlayTakeoverEnabled = on
+                            AdvancedPrefs.setCarPlayTakeoverEnabled(context, on)
+                            if (on) {
+                                AdvancedKeepAliveService.start(context)
+                                CarPlayTakeover.apply(context)
+                                message = "CarPlay 接管已开启"
+                            } else {
+                                CarPlayTakeover.shutdown()
+                                if (!AdvancedPrefs.keepAliveNeeded(context)) {
+                                    AdvancedKeepAliveService.stop(context)
                                 }
+                                message = "CarPlay 接管已关闭"
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Column(Modifier.fillMaxWidth()) {
-                            SwitchRow("Hicar支持", hiCarEnabled) {
-                                hiCarEnabled = it
-                                if (it) {
-                                    app.pwhs.olucc.car.advanced.HiCarBridge.enable(context)
-                                    message = "HiCar 已开启"
-                                } else {
-                                    app.pwhs.olucc.car.advanced.HiCarBridge.disable(context)
-                                    message = "HiCar 已关闭"
-                                }
+                        Spacer(Modifier.height(5.dp))
+                        StatusSwitchRow("Hicar支持", hiCarEnabled) { on ->
+                            hiCarEnabled = on
+                            if (on) {
+                                app.pwhs.olucc.car.advanced.HiCarBridge.enable(context)
+                                message = "HiCar 已开启"
+                            } else {
+                                app.pwhs.olucc.car.advanced.HiCarBridge.disable(context)
+                                message = "HiCar 已关闭"
                             }
-                            Text(
-                                "当前状态：${if (hiCarEnabled) "已开启" else "已关闭"}",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-                                color = if (hiCarEnabled) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                            )
                         }
                         if (hiCarEnabled) {
                             Spacer(Modifier.height(6.dp))
@@ -1029,7 +985,7 @@ private fun HeaderInfoBar(text: String, error: Boolean, modifier: Modifier = Mod
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun SectionTitle(code: String, title: String, caption: String) {
+private fun SectionTitle(code: String, title: String, caption: String = "") {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1054,13 +1010,15 @@ private fun SectionTitle(code: String, title: String, caption: String) {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Spacer(Modifier.width(7.dp))
-        Text(
-            caption,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        if (caption.isNotBlank()) {
+            Spacer(Modifier.width(7.dp))
+            Text(
+                caption,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -1110,6 +1068,98 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
             modifier = Modifier.weight(1f),
         )
         TouchSwitch(checked = checked, onCheckedChange = onChange, compact = true)
+    }
+}
+
+/** 带状态文案的开关行：状态文字和开关共用同一个真实状态值，开启显示已开启/开关亮，否则已关闭/开关灭。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun StatusSwitchRow(
+    label: String,
+    checked: Boolean,
+    extra: String = "",
+    onChange: (Boolean) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            TouchSwitch(checked = checked, onCheckedChange = onChange, compact = true)
+        }
+        Text(
+            "当前状态：${if (checked) "已开启" else "已关闭"}$extra",
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
+            color = if (checked) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+        )
+    }
+}
+
+/** 主驾/副驾座椅加热共用的控制块：标题 + 状态 + 开关 + 加热挡位。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun SeatHeatBlock(
+    title: String,
+    enabled: Boolean,
+    level: Int,
+    onEnabledChange: (Boolean) -> Unit,
+    onLevelChange: (Int) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    if (enabled) "启动自动开启座椅加热 ${level} 档"
+                    else "已关闭：不执行自动座椅加热",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.5.sp, lineHeight = 13.sp),
+                    color = if (enabled) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TouchSwitch(
+                checked = enabled,
+                onCheckedChange = onEnabledChange,
+                compact = true,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "加热挡位",
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            (1..3).forEach { lv ->
+                AdvChip("${lv}档", level == lv, { onLevelChange(lv) })
+            }
+        }
     }
 }
 
@@ -1193,6 +1243,29 @@ private fun CompactField(
     }
 }
 
+
+/** 行内迷你按钮：用于映射行的“选择应用”，字号和高度与旁边 11sp 文案一致。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun InlineButton(text: String, onClick: () -> Unit, enabled: Boolean = true) {
+    AppleButtonSurface(
+        onClick = onClick,
+        enabled = enabled,
+        primary = false,
+        modifier = Modifier.heightIn(min = 18.dp),
+        shape = RoundedCornerShape(6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, lineHeight = 13.sp),
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+        )
+    }
+}
 
 /** 高级页专用小号按钮：复用全局 Apple 按钮表面，仅保留紧凑尺寸与字号，配色沿用主题。 */
 @OptIn(ExperimentalTvMaterial3Api::class)

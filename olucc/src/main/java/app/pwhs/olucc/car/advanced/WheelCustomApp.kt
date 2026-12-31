@@ -16,6 +16,7 @@ object WheelCustomApp {
     private const val KEY_DEBOUNCE_MS = 800L
     private val lock = Any()
     private var lastTriggerAt = 0L
+    private var lastWeChatTriggerAt = 0L
 
     data class AppEntry(val packageName: String, val label: String)
 
@@ -60,6 +61,21 @@ object WheelCustomApp {
         }
     }
 
+    fun selectedWeChatPackage(context: Context): String {
+        val direct = AdvancedPrefs.wechatAppPackage(context).trim()
+        if (direct.isNotBlank()) return direct
+        val target = AdvancedPrefs.wechatTarget(context).trim()
+        return when {
+            target.startsWith("pkg:") -> target.removePrefix("pkg:").trim()
+            target.contains('.') && target != "wechat" -> target
+            else -> ""
+        }
+    }
+
+    /** 微信键映射是否真正生效：开关开启且已选择目标应用。关闭时不参与原有映射逻辑。 */
+    fun isWeChatMappingActive(context: Context): Boolean =
+        AdvancedPrefs.wechatForwardEnabled(context) && selectedWeChatPackage(context).isNotBlank()
+
     fun launchPackage(context: Context, packageName: String): Boolean = runCatching {
         val app = context.applicationContext
         val launch = app.packageManager.getLaunchIntentForPackage(packageName)
@@ -71,9 +87,12 @@ object WheelCustomApp {
         Log.w(TAG, "打开应用 $packageName 失败：${it.javaClass.simpleName}: ${it.message}")
     }.getOrDefault(false)
 
-    /** 188 微信键：直接打开微信。 */
+    /** 188 微信键：映射开启时打开选定应用；关闭时沿用原有逻辑直接打开微信。 */
     fun triggerWeChatKey(context: Context, source: String): String {
         val app = context.applicationContext
+        if (AdvancedPrefs.wechatForwardEnabled(app)) {
+            return triggerWeChatMapping(app, source) ?: "188 微信键映射未选择应用"
+        }
         val pm = app.packageManager
         val pkg = "com.tencent.mm"
         val disabled = runCatching {
@@ -86,12 +105,30 @@ object WheelCustomApp {
             }
         }.getOrDefault(false)
         if (disabled) {
-            val msg = "188 微信键：微信已被禁用"
+            val msg = "微信键：微信已被禁用"
             Log.i(TAG, "$msg source=$source")
             return msg
         }
         val ok = launchPackage(app, pkg)
-        val msg = if (ok) "188 打开 微信（$pkg）" else "188 微信键：未安装微信"
+        val msg = if (ok) "打开 微信（$pkg）" else "微信键：未安装微信"
+        Log.i(TAG, "$msg source=$source")
+        return msg
+    }
+
+    /** 物理微信键（188）映射：仅在开关开启且已选择应用时生效，返回 null 表示不参与原有流程。 */
+    fun triggerWeChatMapping(context: Context, source: String): String? {
+        val app = context.applicationContext
+        if (!AdvancedPrefs.wechatForwardEnabled(app)) return null
+        val pkg = selectedWeChatPackage(app)
+        if (pkg.isBlank()) return "188 微信键映射未选择应用"
+        val now = SystemClock.elapsedRealtime()
+        synchronized(lock) {
+            if (now - lastWeChatTriggerAt < KEY_DEBOUNCE_MS) return "188 微信键映射已忽略（去抖）"
+            lastWeChatTriggerAt = now
+        }
+        val label = labelForPackage(app, pkg)
+        val ok = launchPackage(app, pkg)
+        val msg = if (ok) "188 微信键映射打开 $label（$pkg）" else "188 微信键映射打开失败：$label（$pkg）"
         Log.i(TAG, "$msg source=$source")
         return msg
     }

@@ -94,7 +94,12 @@ object CabinLogWatcher {
         }
         Log.i(TAG, "CabinLog key=$code")
         val app = appContext ?: return
-        if (code == 189) {
+        if (code == 188 && WheelCustomApp.isWeChatMappingActive(app)) {
+            WheelCustomApp.triggerWeChatMapping(app, "cabin-log188")?.let { msg ->
+                Log.i(TAG, msg)
+                AdvancedPrefs.saveSyncStatus(app, msg)
+            }
+        } else if (code == 189) {
             val msg = WheelCustomApp.triggerCustomKey(app, "cabin-log189")
             Log.i(TAG, msg)
             AdvancedPrefs.saveSyncStatus(app, msg)

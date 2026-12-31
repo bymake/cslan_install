@@ -110,6 +110,18 @@ class WheelKeyAccessibilityService : AccessibilityService() {
         Log.i(TAG, "按键事件 code=$code action=${event.action} repeat=${event.repeatCount} " +
             "name=${KeyEvent.keyCodeToString(code)}")
 
+        // 方向盘微信键 188：仅当「微信键映射」开启且已选应用时接管，否则放行给原车逻辑。
+        if (code == KEY_WECHAT_188) {
+            if (!WheelCustomApp.isWeChatMappingActive(this)) return false
+            if (event.action == KeyEvent.ACTION_UP) {
+                WheelCustomApp.triggerWeChatMapping(this, "a11y-key188")?.let { msg ->
+                    Log.i(TAG, msg)
+                    AdvancedPrefs.saveSyncStatus(this, msg)
+                }
+            }
+            return true
+        }
+
         // 方向盘自定义键 189（KEYCODE_VIDEO_APP_2）：ACTION_UP 时打开映射应用，按下与抬起都消费。
         if (code == KEY_CUSTOM_189) {
             if (event.action == KeyEvent.ACTION_UP) {
@@ -188,6 +200,7 @@ class WheelKeyAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "CarTools"
+        private const val KEY_WECHAT_188 = 188
         private const val KEY_CUSTOM_189 = 189
         private const val DIRECTION_NEXT = "next"
         private const val DIRECTION_PREVIOUS = "previous"

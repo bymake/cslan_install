@@ -43,8 +43,13 @@ class WheelMediaReceiver : BroadcastReceiver() {
                     "收到 sirikey 广播：carplay_sirikey_type=$type extras=${intent.extras}",
                 )
                 AdvancedPrefs.saveSyncStatus(context, "自定义键 sirikey type=$type")
-                // 车机把自定义键以广播形式发过来时也按 189 映射处理（type 189 = 自定义键）
-                if (type == 189) {
+                // 车机把自定义键以广播形式发过来时按映射处理（188 = 微信键映射，189 = 自定义键）
+                if (type == 188 && WheelCustomApp.isWeChatMappingActive(context)) {
+                    WheelCustomApp.triggerWeChatMapping(context, "sirikey-broadcast")?.let { msg ->
+                        Log.i("CarTools", msg)
+                        AdvancedPrefs.saveSyncStatus(context, msg)
+                    }
+                } else if (type == 189) {
                     val msg = WheelCustomApp.triggerCustomKey(context, "sirikey-broadcast")
                     Log.i("CarTools", msg)
                     AdvancedPrefs.saveSyncStatus(context, msg)

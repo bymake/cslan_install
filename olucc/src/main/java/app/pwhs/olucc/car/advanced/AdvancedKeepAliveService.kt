@@ -46,7 +46,7 @@ class AdvancedKeepAliveService : Service() {
         }
     }
 
-    /** 发动机转速轮询（1s）：rpm ≥ 400 保持 5s → 开启主驾座椅加热（[EngineHeat.pollOnce]）。 */
+    /** 发动机转速轮询（1s）：rpm ≥ 400 保持 5s → 开启主驾/副驾座椅加热（[EngineHeat.pollOnce]）。 */
     private val engineTick = object : Runnable {
         override fun run() {
             runCatching { EngineHeat.pollOnce(this@AdvancedKeepAliveService) }
