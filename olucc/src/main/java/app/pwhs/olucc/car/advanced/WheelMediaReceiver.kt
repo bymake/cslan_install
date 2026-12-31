@@ -3,6 +3,7 @@ package app.pwhs.olucc.car.advanced
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.util.Log
 import app.pwhs.olucc.common.mode.AppMode
 import app.pwhs.olucc.common.mode.AppModeStore
@@ -15,24 +16,27 @@ import app.pwhs.olucc.common.mode.AppModeStore
  *  2. com.ts.cockpit.carplay.action.media.fast  长按快进/快退
  *  3. com.ts.cockpit.carplay.action.sirikey     extra carplay_sirikey_type（语音键/自定义键）
  *
- * 1 交给 MediaKeyDispatcher 派发给当前播放器；
- * 2、3 记录到日志与本地状态，type=189 时按自定义键映射处理。
- *
- * 开关：高级页「接管媒体键」（AdvancedPrefs.mediaTakeover），默认开启。
+ * 优先级：HiCar → CarPlay → 原车 → 第三方白名单。
+ * 收到 CarPlay 广播说明方向盘键正由原车 CarPlay 处理，这里只旁听并记录 CarPlay 活跃时间，
+ * 不再转发给第三方播放器；只有 HiCar 开启且 OpenHC 能接管时才转给 HiCar 手机。
  */
 class WheelMediaReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         if (AppModeStore.saved(context) != AppMode.CAR) return
         val action = intent?.action ?: return
-
         when (action) {
-            MediaKeyDispatcher.ACTION_CARPLAY_MEDIA -> handleMedia(context, intent)
+            MediaKeyDispatcher.ACTION_CARPLAY_MEDIA -> {
+                noteCarPlayActive()
+                handleMedia(context, intent)
+            }
             MediaKeyDispatcher.ACTION_CARPLAY_MEDIA_FAST -> {
+                noteCarPlayActive()
                 Log.i("CarTools", "收到长按媒体键广播（fast）extras=${intent.extras}")
                 AdvancedPrefs.saveSyncStatus(context, "长按媒体键（fast）")
             }
             MediaKeyDispatcher.ACTION_CARPLAY_SIRIKEY -> {
+                noteCarPlayActive()
                 val type = intent.getIntExtra(MediaKeyDispatcher.EXTRA_CARPLAY_SIRIKEY_TYPE, -1)
                 Log.i(
                     "CarTools",
@@ -63,7 +67,7 @@ class WheelMediaReceiver : BroadcastReceiver() {
         }
         val pending = goAsync()
         try {
-            // HiCar 开着且 OpenHC 已和手机协商好按键：合成 KeyEvent 转给 HiCar 手机；否则走本地媒体切换
+            // 优先级 1：HiCar 开着且 OpenHC 已和手机协商好按键 → 转给 HiCar 手机
             HiCarBridge.forwardMediaKeyAsync(context, hiCarKeyCode) { handledByHiCar ->
                 if (handledByHiCar) {
                     Log.i("CarTools", "方向盘媒体键 $direction -> HiCar")
@@ -71,21 +75,10 @@ class WheelMediaReceiver : BroadcastReceiver() {
                     pending.finish()
                     return@forwardMediaKeyAsync
                 }
-                if (!isEnabled(context)) {
-                    Log.d("CarTools", "媒体键接管已关闭，忽略 direction=$direction")
-                    pending.finish()
-                    return@forwardMediaKeyAsync
-                }
-                try {
-                    MediaKeyDispatcher.dispatchAsync(context, direction) { channel ->
-                        Log.i("CarTools", "方向盘媒体键 $direction -> $channel")
-                        AdvancedPrefs.saveSyncStatus(context, "方向盘媒体键 $direction · $channel")
-                        pending.finish()
-                    }
-                } catch (e: Exception) {
-                    Log.w("CarTools", "方向盘媒体键 $direction 处理失败：${e.message}")
-                    pending.finish()
-                }
+                // 优先级 2：CarPlay 活跃时由原车 CarPlay 处理，不转发第三方
+                Log.i("CarTools", "方向盘媒体键 $direction -> CarPlay 原车处理（不转发第三方）")
+                AdvancedPrefs.saveSyncStatus(context, "方向盘媒体键 $direction · CarPlay")
+                pending.finish()
             }
         } catch (e: Exception) {
             Log.w("CarTools", "方向盘媒体键 $direction 处理失败：${e.message}")
@@ -93,8 +86,20 @@ class WheelMediaReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun isEnabled(context: Context): Boolean = runCatching {
-        // 与高级页「接管媒体键」开关同一份配置（默认开启）
-        AdvancedPrefs.mediaTakeover(context)
-    }.getOrDefault(true)
+    companion object {
+        private const val CARPLAY_ACTIVE_WINDOW_MS = 3_000L
+
+        @Volatile
+        private var lastCarPlayMediaAt: Long = 0L
+
+        fun noteCarPlayActive() {
+            lastCarPlayMediaAt = SystemClock.elapsedRealtime()
+        }
+
+        /** 最近 3 秒内收到过 CarPlay 媒体广播，视为 CarPlay 活跃，方向盘键优先让 CarPlay 原车处理。 */
+        fun isCarPlayActive(now: Long = SystemClock.elapsedRealtime()): Boolean {
+            val at = lastCarPlayMediaAt
+            return at > 0L && now - at in 0..CARPLAY_ACTIVE_WINDOW_MS
+        }
+    }
 }

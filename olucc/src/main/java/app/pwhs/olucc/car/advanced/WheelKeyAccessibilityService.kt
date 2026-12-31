@@ -87,6 +87,13 @@ class WheelKeyAccessibilityService : AccessibilityService() {
         // active 取不到时保留上一次的 top，避免被 systemui 状态栏窗口覆盖
     }
 
+    /** 已由本服务消费的 DOWN 键码，对应的 UP 也一起消费，避免留下孤立抬起事件。 */
+    private val consumedDownKeys = mutableSetOf<Int>()
+
+    private fun consumeConsumedUp(code: Int): Boolean = synchronized(consumedDownKeys) {
+        consumedDownKeys.remove(code)
+    }
+
     override fun onInterrupt() = Unit
 
     override fun onKeyEvent(event: KeyEvent): Boolean = try {
@@ -113,7 +120,17 @@ class WheelKeyAccessibilityService : AccessibilityService() {
             return true
         }
 
+        // 长按 repeat 不重复派发：只跟随已消费的 DOWN 保持消费，否则放行
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0) {
+            return synchronized(consumedDownKeys) { code in consumedDownKeys }
+        }
+
         if (event.action != KeyEvent.ACTION_DOWN) {
+            // 本服务消费过 DOWN 的媒体键，抬起成对消费
+            if (consumeConsumedUp(code)) {
+                Log.i(TAG, "媒体键抬起成对消费 code=$code")
+                return true
+            }
             // HiCar 开着时，先让 OpenHC 处理抬起（它的按下是转给 HiCar 手机的那次）；没转过就照旧不消费
             if (HiCarBridge.isEnabled(this) && HiCarBridge.isMediaKeyCode(code) &&
                 HiCarBridge.onKeyEvent(event)
@@ -124,7 +141,10 @@ class WheelKeyAccessibilityService : AccessibilityService() {
             return false
         }
 
-        // HiCar 开着：车机媒体键先交给内置 OpenHC 转给 HiCar 手机；未连接/不吃这个键则回落本地媒体切换
+        // 同键码的新按下，清掉可能丢失抬起留下的旧标记
+        synchronized(consumedDownKeys) { consumedDownKeys.remove(code) }
+
+        // 优先级 1：HiCar 开着时，车机媒体键先交给内置 OpenHC 转给 HiCar 手机
         if (HiCarBridge.isEnabled(this) && HiCarBridge.isMediaKeyCode(code) && HiCarBridge.onKeyEvent(event)) {
             Log.i(TAG, "HiCar 接管方向盘媒体键 code=$code")
             AdvancedPrefs.saveSyncStatus(this, "HiCar 方向盘媒体键 code=$code")
@@ -142,12 +162,21 @@ class WheelKeyAccessibilityService : AccessibilityService() {
             else -> return false
         }
 
-        Log.i(TAG, "无障碍拦到方向盘媒体键 code=$code -> $direction")
-        MediaKeyDispatcher.dispatchAsync(this, direction) { channel ->
-            Log.i(TAG, "方向盘媒体键(无障碍) $direction -> $channel")
-            AdvancedPrefs.saveSyncStatus(this, "方向盘媒体键 $direction · $channel")
+        // 优先级 2：CarPlay 活跃时让原车 CarPlay 自己处理，不消费、不转发
+        if (WheelMediaReceiver.isCarPlayActive()) {
+            Log.i(TAG, "CarPlay 优先，放行方向盘媒体键 code=$code")
+            return false
         }
-        // 消费掉，避免车机自带的那套再处理一次导致双跳
+
+        // 优先级 3：第三方白名单；未命中则原样放行原车
+        val result = MediaKeyDispatcher.handleWheel(this, direction)
+        if (!result.handled) {
+            Log.i(TAG, "方向盘媒体键 code=$code 未命中第三方，放行原车（${result.channel}）")
+            return false
+        }
+        synchronized(consumedDownKeys) { consumedDownKeys.add(code) }
+        Log.i(TAG, "无障碍拦到方向盘媒体键 code=$code -> $direction channel=${result.channel}")
+        AdvancedPrefs.saveSyncStatus(this, "方向盘媒体键 $direction · ${result.channel}")
         return true
     }
 
