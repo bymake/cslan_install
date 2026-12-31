@@ -22,8 +22,8 @@ PUBLISHED_AT = "2026-12-31"
 # 服务端通知（GET /api/app/notice）
 # 把 NOTICE_ENABLED 改为 "true" 并填写 NOTICE_ID / NOTICE_TITLE / NOTICE_CONTENT 后重新部署即可下发；
 # 同一 NOTICE_ID 车机只弹一次，修改 ID 会再次弹出。也支持绑定 KV：NOTICE_KV，键 current 存 JSON。
-NOTICE_ENABLED = "false"
-NOTICE_ID = ""
-NOTICE_TITLE = ""
-NOTICE_CONTENT = ""
-NOTICE_UPDATED_AT = ""
+NOTICE_ENABLED = "true"
+NOTICE_ID = "newyear-2027"
+NOTICE_TITLE = "通知"
+NOTICE_CONTENT = "新年快乐"
+NOTICE_UPDATED_AT = "2026-12-31"
