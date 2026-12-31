@@ -1,6 +1,10 @@
 package app.pwhs.olucc.common.presentation.receive
 
 import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -76,11 +80,23 @@ class ReceiveViewModel(application: Application) : AndroidViewModel(application)
 
     private data class InstallRequest(val uri: Uri, val isBundle: Boolean, val label: String, val sizeBytes: Long)
 
+    private val connectivityManager =
+        context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = refreshReceiverStatus()
+        override fun onLost(network: Network) = refreshReceiverStatus()
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = refreshReceiverStatus()
+    }
+
+    private fun refreshReceiverStatus() {
+        runCatching { TvReceiver.start(context) }
+    }
+
     init {
-        // Ensure TvReceiver is running
-        if (TvReceiverState.status.value is ReceiverStatus.Stopped) {
-            TvReceiver.start(context)
-        }
+        // Ensure TvReceiver is running and refresh its LAN IP (Wi-Fi may have just come back)
+        refreshReceiverStatus()
+        runCatching { connectivityManager?.registerDefaultNetworkCallback(networkCallback) }
         // Clear any stale progress from previous session
         TvReceiverState.emitReceivingProgress(null)
 
@@ -223,6 +239,11 @@ class ReceiveViewModel(application: Application) : AndroidViewModel(application)
     fun dismissPending() {
         _pendingApk.value = null
         _installResult.value = null
+    }
+
+    override fun onCleared() {
+        runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
+        super.onCleared()
     }
 
     private fun String.isBundleName(): Boolean =

@@ -29,8 +29,15 @@ object TvReceiver {
     fun start(context: Context): ReceiverStatus {
         val currentServer = server
         if (currentServer != null && currentServer.isAlive) {
+            val ip = LanAddress.siteLocalIpv4() ?: "0.0.0.0"
             val currentStatus = TvReceiverState.status.value
-            if (currentStatus is ReceiverStatus.Running) return currentStatus
+            if (currentStatus is ReceiverStatus.Running && currentStatus.ip == ip) return currentStatus
+            val running = ReceiverStatus.Running(
+                ip = ip, port = currentPort, url = "http://$ip:$currentPort/",
+            )
+            TvReceiverState.setStatus(running)
+            registerNsd(context, currentPort, android.os.Build.MODEL, ip)
+            return running
         }
         val ip = LanAddress.siteLocalIpv4() ?: "0.0.0.0"
 

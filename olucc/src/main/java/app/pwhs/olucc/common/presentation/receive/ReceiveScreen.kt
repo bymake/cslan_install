@@ -97,6 +97,7 @@ import app.pwhs.olucc.common.ui.components.AppleButtonSurface
 import app.pwhs.olucc.common.ui.components.AppleTvButton
 import app.pwhs.olucc.common.ui.components.TouchBox
 import app.pwhs.olucc.common.ui.components.TouchButton
+import app.pwhs.olucc.common.util.NetworkRecovery
 import java.io.File
 
 private enum class InstallTab { Receive, LocalFiles }
@@ -934,6 +935,11 @@ private fun CenteredHeroCard(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun NoNetworkState() {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        // 平台签名版直接尝试恢复车机 Wi-Fi；普通版/失败时由下方按钮进入系统 Wi-Fi 设置
+        NetworkRecovery.tryEnableWifi(context)
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth()) {
         Icon(Icons.Rounded.WifiOff, contentDescription = null, modifier = Modifier.size(72.dp), tint = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(20.dp))
@@ -942,6 +948,19 @@ private fun NoNetworkState() {
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.tv_receive_no_network_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(18.dp))
+        AppleTvButton(
+            text = stringResource(R.string.tv_receive_open_wifi_settings),
+            onClick = { NetworkRecovery.openWifiSettings(context) },
+            shape = CircleShape,
         )
     }
 }

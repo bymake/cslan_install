@@ -22,6 +22,8 @@
     <string name="tv_receive_scanning">Scanning storage…</string>
     <string name="tv_receive_rescan">Rescan</string>
     <string name="tv_receive_no_network">Connect this 设备 to Wi-Fi to receive apps</string>
+    <string name="tv_receive_no_network_hint">If you just used HiCar wireless projection, stop it or turn Wi-Fi back on in system settings</string>
+    <string name="tv_receive_open_wifi_settings">Open Wi-Fi settings</string>
     <string name="tv_receive_receiving_title">Receiving package from phone…</string>
     <string name="tv_receive_device_connected_title">Device Connected</string>
     <string name="tv_receive_device_connected_subtitle">Select or drop an APK file on your device to send it to this 设备</string>

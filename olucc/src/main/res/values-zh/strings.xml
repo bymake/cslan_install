@@ -70,6 +70,8 @@
     <string name="tv_receive_scanning">正在扫描存储空间…</string>
     <string name="tv_receive_rescan">重新扫描</string>
     <string name="tv_receive_no_network">将此设备连接到 Wi-Fi 以接收应用</string>
+    <string name="tv_receive_no_network_hint">若刚使用 HiCar 无线投屏，请先停止连接或在系统设置中重新打开 Wi-Fi</string>
+    <string name="tv_receive_open_wifi_settings">打开 Wi-Fi 设置</string>
     <string name="tv_settings_silent_install_title">静默安装 (Root)</string>
     <string name="tv_settings_silent_install_on">开启 · 无需系统弹窗直接安装</string>
     <string name="tv_settings_silent_install_off">关闭 · 使用系统安装程序弹窗</string>
