@@ -413,87 +413,105 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                         }, enabled = !busy, compact = true, primary = false, modifier = Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "星号键映射",
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        InlineButton("选择应用", { pickerMode = "custom" }, enabled = !busy)
-                        Text(
-                            "当前：${customAppLabel.ifBlank { "未选择" }}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                            fontWeight = if (customAppLabel.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
-                            color = if (customAppLabel.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TouchSwitch(
-                            checked = customForwardEnabled && mappingSwitchEnabled,
-                            enabled = mappingSwitchEnabled,
-                            onCheckedChange = { on ->
-                                val channelOn = WheelKeyAccessibilityService.isEnabled(context)
-                                keyChannelOn = channelOn
-                                if (on && !(mediaTakeover && channelOn)) {
-                                    message = if (!mediaTakeover) "请先开启接管媒体键"
-                                    else "按键通道未开启：请先开启无障碍权限"
-                                } else {
-                                    customForwardEnabled = on
-                                    persistWheel()
-                                    message = if (on) "星号键映射已开启" else "星号键映射已关闭"
-                                }
-                            },
-                            compact = true,
-                        )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "星号键映射",
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            InlineButton("选择应用", { pickerMode = "custom" }, enabled = !busy)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "当前：${customAppLabel.ifBlank { "未选择" }}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                                fontWeight = if (customAppLabel.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
+                                color = if (customAppLabel.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TouchSwitch(
+                                checked = customForwardEnabled && mappingSwitchEnabled,
+                                enabled = mappingSwitchEnabled,
+                                onCheckedChange = { on ->
+                                    val channelOn = WheelKeyAccessibilityService.isEnabled(context)
+                                    keyChannelOn = channelOn
+                                    if (on && !(mediaTakeover && channelOn)) {
+                                        message = if (!mediaTakeover) "请先开启接管媒体键"
+                                        else "按键通道未开启：请先开启无障碍权限"
+                                    } else {
+                                        customForwardEnabled = on
+                                        persistWheel()
+                                        message = if (on) "星号键映射已开启" else "星号键映射已关闭"
+                                    }
+                                },
+                                compact = true,
+                            )
+                        }
                     }
                     Spacer(Modifier.height(5.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "微信键映射",
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        InlineButton("选择应用", { pickerMode = "wechat" }, enabled = !busy)
-                        Text(
-                            "当前：${wechatAppLabel.ifBlank { "未选择" }}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                            fontWeight = if (wechatAppLabel.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
-                            color = if (wechatAppLabel.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TouchSwitch(
-                            checked = wechatForwardEnabled && mappingSwitchEnabled,
-                            enabled = mappingSwitchEnabled,
-                            onCheckedChange = { on ->
-                                val channelOn = WheelKeyAccessibilityService.isEnabled(context)
-                                keyChannelOn = channelOn
-                                if (on && !(mediaTakeover && channelOn)) {
-                                    message = if (!mediaTakeover) "请先开启接管媒体键"
-                                    else "按键通道未开启：请先开启无障碍权限"
-                                } else if (on && wechatAppPackage.isBlank()) {
-                                    message = "请先选择微信键映射应用"
-                                } else {
-                                    wechatForwardEnabled = on
-                                    persistWheel()
-                                    message = if (on) "微信键映射已开启：${wechatAppLabel.ifBlank { wechatAppPackage }}"
-                                    else "微信键映射已关闭（不参与原有微信键逻辑）"
-                                }
-                            },
-                            compact = true,
-                        )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "微信键映射",
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            InlineButton("选择应用", { pickerMode = "wechat" }, enabled = !busy)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "当前：${wechatAppLabel.ifBlank { "未选择" }}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                                fontWeight = if (wechatAppLabel.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
+                                color = if (wechatAppLabel.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TouchSwitch(
+                                checked = wechatForwardEnabled && mappingSwitchEnabled,
+                                enabled = mappingSwitchEnabled,
+                                onCheckedChange = { on ->
+                                    val channelOn = WheelKeyAccessibilityService.isEnabled(context)
+                                    keyChannelOn = channelOn
+                                    if (on && !(mediaTakeover && channelOn)) {
+                                        message = if (!mediaTakeover) "请先开启接管媒体键"
+                                        else "按键通道未开启：请先开启无障碍权限"
+                                    } else if (on && wechatAppPackage.isBlank()) {
+                                        message = "请先选择微信键映射应用"
+                                    } else {
+                                        wechatForwardEnabled = on
+                                        persistWheel()
+                                        message = if (on) "微信键映射已开启：${wechatAppLabel.ifBlank { wechatAppPackage }}"
+                                        else "微信键映射已关闭（不参与原有微信键逻辑）"
+                                    }
+                                },
+                                compact = true,
+                            )
+                        }
                     }
                     Spacer(Modifier.height(7.dp))
                     AdvButton("保存方向盘配置", {
