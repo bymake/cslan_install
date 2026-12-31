@@ -18,7 +18,11 @@ class AdvancedBootReceiver : BroadcastReceiver() {
         // 仅在真正的开机事件里启动选定应用，应用升级后不抢前台
         if (action != Intent.ACTION_MY_PACKAGE_REPLACED) {
             runCatching { HiCarBridge.prepareBootEnvironment(context) }
-                .onFailure { android.util.Log.w("CarTools", "开机持久化处理失败：${it.javaClass.simpleName}: ${it.message}") }
+                .onFailure { android.util.Log.w("CarTools", "开机 HiCar USB 环境处理失败：${it.javaClass.simpleName}: ${it.message}") }
+            if (AdvancedPrefs.networkDebugEnabled(context)) {
+                runCatching { NetworkDebug.apply(context, true) }
+                    .onFailure { android.util.Log.w("CarTools", "开机恢复网络调试失败：${it.javaClass.simpleName}: ${it.message}") }
+            }
             runCatching {
                 val msg = WheelCustomApp.triggerAutoStart(context, "boot")
                 AdvancedPrefs.saveSyncStatus(context, msg)

@@ -61,27 +61,11 @@ object HiCarBridge {
     }
 
     /**
-     * 开机广播中执行：
-     * 1) 打开 ADB 并监听 TCP 5555，清理陈旧连接；
-     * 2) HiCar 开启时把手机互联 USB 口切换为 host，确保重启后仍能识别有线连接的手机。
+     * 开机广播中执行：HiCar 开启时把手机互联 USB 口切换为 host，确保重启后仍能识别有线连接的手机。
+     * 网络 ADB（adbd TCP 5555）已抽成高级页「后台任务 → 网络调试」手动开关，不再在这里无条件开启。
      */
     fun prepareBootEnvironment(context: Context) {
-        runCatching {
-            android.provider.Settings.Global.putInt(
-                context.applicationContext.contentResolver,
-                android.provider.Settings.Global.ADB_ENABLED,
-                1,
-            )
-        }.onFailure { Log.w(TAG, "开机设置 ADB_ENABLED 失败：${it.javaClass.simpleName}: ${it.message}") }
-        runCatching {
-            val host = if (AdvancedPrefs.hiCarEnabled(context)) {
-                "setprop persist.vendor.usb.carplay.switch.mode host; setprop sys.usb.config host;"
-            } else {
-                ""
-            }
-            execShell("$host setprop persist.adb.tcp.port 5555; setprop service.adb.tcp.port 5555; setprop ctl.restart adbd")
-            Log.i(TAG, "开机持久化：adb TCP 5555 已重启；HiCar=${AdvancedPrefs.hiCarEnabled(context)}")
-        }.onFailure { Log.w(TAG, "开机持久化 adb/USB 失败：${it.javaClass.simpleName}: ${it.message}") }
+        if (AdvancedPrefs.hiCarEnabled(context)) applyUsbHostMode()
     }
 
     private fun execShell(command: String) {

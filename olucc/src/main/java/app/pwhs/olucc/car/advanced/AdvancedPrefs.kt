@@ -74,6 +74,31 @@ object AdvancedPrefs {
             hiCarEnabled(ctx) || carPlayTakeoverEnabled(ctx)
     }
 
+    // ---- 网络调试（手动开启本机 adbd TCP 5555，从 HiCarBridge 抽出的独立功能） ----
+    fun networkDebugEnabled(ctx: Context): Boolean =
+        sp(ctx).getBoolean("network_debug_enabled", false)
+
+    fun setNetworkDebugEnabled(ctx: Context, enabled: Boolean) {
+        sp(ctx).edit().putBoolean("network_debug_enabled", enabled).commit()
+    }
+
+    fun networkDebugPrevAdbEnabled(ctx: Context): Int? =
+        if (sp(ctx).contains("network_debug_prev_adb")) sp(ctx).getInt("network_debug_prev_adb", 0) else null
+
+    fun setNetworkDebugPrevAdbEnabled(ctx: Context, value: Int?) {
+        sp(ctx).edit().apply {
+            if (value == null) remove("network_debug_prev_adb") else putInt("network_debug_prev_adb", value)
+        }.commit()
+    }
+
+    // ---- 接管支持：功能预留，下一轮接入 ----
+    fun takeoverSupportEnabled(ctx: Context): Boolean =
+        sp(ctx).getBoolean("takeover_support_enabled", false)
+
+    fun setTakeoverSupportEnabled(ctx: Context, enabled: Boolean) {
+        sp(ctx).edit().putBoolean("takeover_support_enabled", enabled).commit()
+    }
+
     // ---- CarPlay 接管（透明 Activity 占位 + 原车 CarPlay 焦点恢复） ----
     fun carPlayTakeoverEnabled(ctx: Context): Boolean =
         sp(ctx).getBoolean("carplay_takeover_enabled", false)

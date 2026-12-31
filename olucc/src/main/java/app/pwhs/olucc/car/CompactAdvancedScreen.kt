@@ -76,6 +76,7 @@ import app.pwhs.olucc.car.advanced.AdvancedPrefs
 import app.pwhs.olucc.car.advanced.CarPlayTakeover
 import app.pwhs.olucc.car.advanced.CarSignals
 import app.pwhs.olucc.car.advanced.MediaKeyDispatcher
+import app.pwhs.olucc.car.advanced.NetworkDebug
 import app.pwhs.olucc.car.advanced.WheelCustomApp
 import app.pwhs.olucc.car.advanced.WheelKeyAccessibilityService
 import app.pwhs.olucc.common.ui.components.AppleButtonSurface
@@ -161,6 +162,10 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             delay(1500)
         }
     }
+    // 网络调试：手动开启本机 adbd TCP 5555
+    var networkDebugEnabled by remember { mutableStateOf(AdvancedPrefs.networkDebugEnabled(context)) }
+    // 接管支持：功能预留，下一轮接入
+    var takeoverSupportEnabled by remember { mutableStateOf(AdvancedPrefs.takeoverSupportEnabled(context)) }
     // CarPlay 接管：透明 Activity 占住任务栈，倒车退出后恢复原车 CarPlay 焦点
     var carPlayTakeoverEnabled by remember { mutableStateOf(AdvancedPrefs.carPlayTakeoverEnabled(context)) }
     // HiCar（内置 OpenHC）：后台任务下方的滑动开关；只开关 HiCar，不自动跳转界面
@@ -328,21 +333,18 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
         )
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 14.dp),
-    ) {
-        CompactPageHeader(
-            title = "高级",
-            suffix = "剩余${AdvancedGate.remainingDays(context)}天",
-        )
-        if (message.isNotBlank()) {
-            StatusBanner(message, error = isErrorText(message))
-            Spacer(Modifier.height(6.dp))
-        }
-        LazyColumn(
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 14.dp),
+        ) {
+            CompactPageHeader(
+                title = "高级",
+                suffix = "剩余${AdvancedGate.remainingDays(context)}天",
+            )
+            LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 2.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -645,7 +647,7 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                         )
                     }
                 }
-                item { SectionTitle(code = "SYS", title = "后台任务", caption = "后台保活 · CarPlay · Hicar") }
+                item { SectionTitle(code = "SYS", title = "后台任务", caption = "后台保活 · 网络调试 · Hicar") }
                 item {
                     SectionCard("后台运行") {
                         Column(Modifier.fillMaxWidth()) {
@@ -671,7 +673,34 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                         }
                         Spacer(Modifier.height(6.dp))
                         Column(Modifier.fillMaxWidth()) {
-                            SwitchRow("CarPlay接管(按我们商讨的方案)", carPlayTakeoverEnabled) {
+                            SwitchRow("网络调试", networkDebugEnabled) { on ->
+                                networkDebugEnabled = on
+                                AdvancedPrefs.setNetworkDebugEnabled(context, on)
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching { NetworkDebug.apply(context, on) }
+                                    }
+                                    message = result.fold(
+                                        onSuccess = {
+                                            if (on) "网络调试已开启（ADB TCP 5555）" else "网络调试已关闭"
+                                        },
+                                        onFailure = { "网络调试失败：${friendlyError(it)}" },
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Column(Modifier.fillMaxWidth()) {
+                            SwitchRow("接管支持", takeoverSupportEnabled) { on ->
+                                takeoverSupportEnabled = on
+                                AdvancedPrefs.setTakeoverSupportEnabled(context, on)
+                                message = if (on) "接管支持已开启（功能预留，下一轮接入）"
+                                else "接管支持已关闭（功能预留）"
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Column(Modifier.fillMaxWidth()) {
+                            SwitchRow("CarPlay接管", carPlayTakeoverEnabled) {
                                 carPlayTakeoverEnabled = it
                                 AdvancedPrefs.setCarPlayTakeoverEnabled(context, it)
                                 if (it) {
@@ -686,16 +715,10 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                                     message = "CarPlay 接管已关闭"
                                 }
                             }
-                            Text(
-                                "当前状态：${if (carPlayTakeoverEnabled) "已开启" else "已关闭"} · 不改原车 CarPlay",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
-                                color = if (carPlayTakeoverEnabled) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                            )
                         }
                         Spacer(Modifier.height(6.dp))
                         Column(Modifier.fillMaxWidth()) {
-                            SwitchRow("Hicar 支持", hiCarEnabled) {
+                            SwitchRow("Hicar支持", hiCarEnabled) {
                                 hiCarEnabled = it
                                 if (it) {
                                     app.pwhs.olucc.car.advanced.HiCarBridge.enable(context)
@@ -728,6 +751,14 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                         }
                     }
                 }
+            }
+        }
+        if (message.isNotBlank()) {
+            CenterInfoBar(
+                text = message,
+                error = isErrorText(message),
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 28.dp),
+            )
         }
     }
 }
@@ -960,6 +991,37 @@ private fun StatusBanner(text: String, error: Boolean) {
 
 private fun isErrorText(text: String): Boolean =
     text.contains("失败") || text.contains("错误") || text.contains("无法") || text.contains("异常")
+
+/** 屏幕中间悬浮的轻信息栏：操作结果/错误提示，自动消失，不占页面布局。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun CenterInfoBar(text: String, error: Boolean, modifier: Modifier = Modifier) {
+    val accent = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    Row(
+        modifier = modifier
+            .widthIn(max = 320.dp)
+            .shadow(8.dp, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+            .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(accent),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+            color = if (error) accent else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
