@@ -694,7 +694,7 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
                             SwitchRow("接管支持", takeoverSupportEnabled) { on ->
                                 takeoverSupportEnabled = on
                                 AdvancedPrefs.setTakeoverSupportEnabled(context, on)
-                                message = if (on) "接管支持已开启（功能预留，下一轮接入）"
+                                message = if (on) "接管支持已开启（功能预留）"
                                 else "接管支持已关闭（功能预留）"
                             }
                         }
@@ -754,10 +754,12 @@ item { SectionTitle(code = "02", title = "座椅加热", caption = "转速 · �
             }
         }
         if (message.isNotBlank()) {
-            CenterInfoBar(
+            HeaderInfoBar(
                 text = message,
                 error = isErrorText(message),
-                modifier = Modifier.align(Alignment.Center).padding(horizontal = 28.dp),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 6.dp),
             )
         }
     }
@@ -992,19 +994,19 @@ private fun StatusBanner(text: String, error: Boolean) {
 private fun isErrorText(text: String): Boolean =
     text.contains("失败") || text.contains("错误") || text.contains("无法") || text.contains("异常")
 
-/** 屏幕中间悬浮的轻信息栏：操作结果/错误提示，自动消失，不占页面布局。 */
+/** 标题下方偏上的轻信息栏：停在“高级”与“退出”中间弹出，自动消失，不占页面布局。 */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun CenterInfoBar(text: String, error: Boolean, modifier: Modifier = Modifier) {
+private fun HeaderInfoBar(text: String, error: Boolean, modifier: Modifier = Modifier) {
     val accent = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     Row(
         modifier = modifier
-            .widthIn(max = 320.dp)
-            .shadow(8.dp, RoundedCornerShape(18.dp))
-            .clip(RoundedCornerShape(18.dp))
+            .widthIn(max = 210.dp)
+            .shadow(6.dp, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
-            .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 11.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -1013,12 +1015,14 @@ private fun CenterInfoBar(text: String, error: Boolean, modifier: Modifier = Mod
                 .clip(CircleShape)
                 .background(accent),
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(7.dp))
         Text(
             text,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 14.sp),
             color = if (error) accent else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
     }
 }
