@@ -41,12 +41,12 @@ export default {
     }
 
     const packageName = env.PACKAGE_NAME || "app.pwhs.universalinstaller";
-    const versionName = env.VERSION_NAME || "1.22.11";
-    const versionCode = Number.parseInt(env.VERSION_CODE || "2113", 10);
-    const apkFile = env.APK_FILE || "olucc-install-car-tv-v1.22.11-gate29-platform.apk";
+    const versionName = env.VERSION_NAME || "1.22.12";
+    const versionCode = Number.parseInt(env.VERSION_CODE || "2114", 10);
+    const apkFile = env.APK_FILE || "olucc-install-car-tv-v1.22.12-gate30-platform.apk";
     const changelog =
       env.CHANGELOG ||
-      "1.22.11：修正接管支持/接管媒体键关闭后方向盘按键仍生效的问题，开关严格生效；接管支持开启/关闭自动授权/撤销通知使用权；平台版直接声明媒体会话控制权限，无需手动 adb 授权。";
+      "1.22.12：修正星号键/微信键映射开启后双执行动作：星号键映射开启时自动将原车自定义键改为不拉起蓝牙电话的模式，关闭映射自动恢复；严格校验接管支持/按键通道，修复日志按键通道的 -T 0 兼容问题。";
     const publishedAt = env.PUBLISHED_AT || "2026-12-31";
     const publicBase = (env.PUBLIC_BASE_URL || url.origin).replace(/\/+$/, "");
 
@@ -143,7 +143,7 @@ export default {
       headers.set("Content-Type", "application/vnd.android.package-archive");
       headers.set(
         "Content-Disposition",
-        'attachment; filename="olucc-install-car-tv-v1.22.8.apk"'
+        `attachment; filename="${apkFile}"`
       );
       headers.set("Cache-Control", "no-store");
       headers.set("Access-Control-Allow-Origin", "*");

@@ -161,6 +161,18 @@ object AdvancedPrefs {
             .commit()
     }
 
+    /** 星号键映射开启前保存的原车方向盘自定义键模式（关闭映射时恢复）。 */
+    fun wheelOriginalMode(ctx: Context): Int? =
+        if (sp(ctx).contains("wheel_original_mode")) sp(ctx).getInt("wheel_original_mode", 0) else null
+
+    fun saveWheelOriginalMode(ctx: Context, mode: Int) {
+        sp(ctx).edit().putInt("wheel_original_mode", mode).commit()
+    }
+
+    fun clearWheelOriginalMode(ctx: Context) {
+        sp(ctx).edit().remove("wheel_original_mode").commit()
+    }
+
     // ---- 功能 9：座椅加热联动（主驾 / 副驾各自独立开关与档位） ----
     fun engineHeatEnabled(ctx: Context): Boolean = sp(ctx).getBoolean("engine_heat_seat_enabled", false)
     fun engineHeatLevel(ctx: Context): Int = sp(ctx).getInt("engine_heat_seat_level", 1)

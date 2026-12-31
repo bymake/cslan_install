@@ -114,6 +114,8 @@ class AdvancedKeepAliveService : Service() {
     private fun ensureWheelMediaKeys() {
         val supportOn = AdvancedPrefs.takeoverSupportEnabled(this)
         val takeoverOn = AdvancedPrefs.mediaTakeover(this)
+        // 按当前星号键映射配置同步原车 WHEELFUN 模式（开机/服务重启后也会自动补齐）
+        WheelCustomApp.scheduleWheelModeSync(this)
         if (!supportOn || !takeoverOn) {
             unregisterWheelReceiver()
             runCatching { NeteasePlayback.stop() }

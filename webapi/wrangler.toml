@@ -11,12 +11,12 @@ run_worker_first = true
 
 [vars]
 PACKAGE_NAME = "app.pwhs.universalinstaller"
-VERSION_NAME = "1.22.11"
-VERSION_CODE = "2113"
-APK_FILE = "olucc-install-car-tv-v1.22.11-gate29-platform.apk"
+VERSION_NAME = "1.22.12"
+VERSION_CODE = "2114"
+APK_FILE = "olucc-install-car-tv-v1.22.12-gate30-platform.apk"
 # 留空时自动使用请求域名，例如 https://api.olucc.com
 PUBLIC_BASE_URL = ""
-CHANGELOG = "1.22.11：修正接管支持/接管媒体键关闭后方向盘按键仍生效的问题，开关严格生效；接管支持开启/关闭自动授权/撤销通知使用权；平台版直接声明媒体会话控制权限，无需手动 adb 授权。"
+CHANGELOG = "1.22.12：修正星号键/微信键映射开启后双执行动作：星号键映射开启时自动将原车自定义键改为不拉起蓝牙电话的模式，关闭映射自动恢复；严格校验接管支持/按键通道，修复日志按键通道的 -T 0 兼容问题。"
 PUBLISHED_AT = "2026-12-31"
 
 # 服务端通知（GET /api/app/notice）

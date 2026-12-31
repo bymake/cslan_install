@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
+import java.util.concurrent.Executors
 
 /**
  * 方向盘自定义键 189 映射：打开用户选定的第三方 App。
@@ -72,11 +74,79 @@ object WheelCustomApp {
         }
     }
 
-    /** 微信键映射是否真正生效：接管媒体键开启 + 映射开关开启 + 已选择目标应用。 */
+    /** 微信键映射是否真正生效：接管支持 + 接管媒体键开启 + 映射开关开启 + 已选择目标应用。 */
     fun isWeChatMappingActive(context: Context): Boolean =
-        AdvancedPrefs.mediaTakeover(context) &&
+        AdvancedPrefs.takeoverSupportEnabled(context) &&
+            AdvancedPrefs.mediaTakeover(context) &&
             AdvancedPrefs.wechatForwardEnabled(context) &&
             selectedWeChatPackage(context).isNotBlank()
+
+    /** 星号键映射是否真正生效：接管支持 + 接管媒体键开启 + 星号键映射开启 + 已选择目标应用。 */
+    fun isCustomMappingActive(context: Context): Boolean =
+        AdvancedPrefs.takeoverSupportEnabled(context) &&
+            AdvancedPrefs.mediaTakeover(context) &&
+            AdvancedPrefs.customForwardEnabled(context) &&
+            selectedPackage(context).isNotBlank()
+
+    /** 星号键映射配置是否已启用（启动时同步原车键模式使用，不依赖无障碍瞬时绑定状态）。 */
+    fun isCustomMappingConfigured(context: Context): Boolean =
+        isCustomMappingActive(context)
+
+    private const val GLOBAL_USER_DEFINED_BUTTON = "user_defined_button"
+    private val modeSyncExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "wheel-mode-sync").apply { isDaemon = true }
+    }
+
+    /**
+     * 星号键 189 的原车动作（打开蓝牙电话）由 VehicleService 独立执行，普通按键拦截拦不住。
+     * 映射开启时把原车 WHEELFUN 模式改成“全屏导航(2)”：该模式下原车只发一条无界面的广播，
+     * 不会拉起蓝牙电话；映射关闭时恢复用户原来的模式。
+     */
+    fun scheduleWheelModeSync(context: Context) {
+        val app = context.applicationContext
+        runCatching {
+            modeSyncExecutor.execute {
+                try {
+                    syncWheelModeNow(app)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "同步原车方向盘模式异常：${t.javaClass.simpleName}: ${t.message}")
+                }
+            }
+        }.onFailure {
+            Log.w(TAG, "提交原车方向盘模式同步失败：${it.javaClass.simpleName}: ${it.message}")
+        }
+    }
+
+    private fun currentWheelMode(app: Context): Int = runCatching {
+        Settings.Global.getInt(app.contentResolver, GLOBAL_USER_DEFINED_BUTTON, VisteonWheelMode.MODE_BLUETOOTH)
+    }.getOrDefault(VisteonWheelMode.MODE_BLUETOOTH)
+
+    private fun syncWheelModeNow(app: Context) {
+        val active = isCustomMappingConfigured(app)
+        val current = currentWheelMode(app)
+        if (active) {
+            if (AdvancedPrefs.wheelOriginalMode(app) == null) {
+                AdvancedPrefs.saveWheelOriginalMode(app, current)
+            }
+            val target = VisteonWheelMode.MODE_FULL_BOARD_NAV
+            if (current == target) {
+                Log.i(TAG, "星号键映射开启：原车自定义键已是模式 $target，无需改写")
+                return
+            }
+            val ok = VisteonWheelMode.setWheelMode(app, target)
+            Log.i(TAG, "星号键映射开启：原车自定义键模式 $current → $target，结果=$ok")
+        } else {
+            val saved = AdvancedPrefs.wheelOriginalMode(app) ?: return
+            if (current == saved) {
+                AdvancedPrefs.clearWheelOriginalMode(app)
+                Log.i(TAG, "星号键映射关闭：原车自定义键模式已是 $saved")
+                return
+            }
+            val ok = VisteonWheelMode.setWheelMode(app, saved)
+            Log.i(TAG, "星号键映射关闭：恢复原车自定义键模式 $current → $saved，结果=$ok")
+            if (ok) AdvancedPrefs.clearWheelOriginalMode(app)
+        }
+    }
 
     fun launchPackage(context: Context, packageName: String): Boolean = runCatching {
         val app = context.applicationContext
@@ -120,6 +190,7 @@ object WheelCustomApp {
     /** 物理微信键（188）映射：仅在开关开启且已选择应用时生效，返回 null 表示不参与原有流程。 */
     fun triggerWeChatMapping(context: Context, source: String): String? {
         val app = context.applicationContext
+        if (!AdvancedPrefs.takeoverSupportEnabled(app)) return null
         if (!AdvancedPrefs.mediaTakeover(app)) return null
         if (!AdvancedPrefs.wechatForwardEnabled(app)) return null
         val pkg = selectedWeChatPackage(app)
@@ -166,10 +237,9 @@ object WheelCustomApp {
     /** 方向盘 189 键触发：按已保存映射打开选定的用户 App（带 800ms 去抖）。 */
     fun triggerCustomKey(context: Context, source: String): String {
         val app = context.applicationContext
-        val now = SystemClock.elapsedRealtime()
-        synchronized(lock) {
-            if (now - lastTriggerAt < KEY_DEBOUNCE_MS) return "189 按键已忽略（去抖）"
-            lastTriggerAt = now
+        if (!AdvancedPrefs.takeoverSupportEnabled(app)) {
+            Log.i(TAG, "189 未开启接管支持，不执行映射 source=$source")
+            return "189 请先开启接管支持"
         }
         if (!AdvancedPrefs.mediaTakeover(app)) {
             Log.i(TAG, "189 未开启接管媒体键，不执行映射 source=$source")
@@ -183,6 +253,11 @@ object WheelCustomApp {
         if (pkg.isBlank()) {
             Log.i(TAG, "189 自定义键未选择应用 source=$source")
             return "189 未选择应用"
+        }
+        val now = SystemClock.elapsedRealtime()
+        synchronized(lock) {
+            if (now - lastTriggerAt < KEY_DEBOUNCE_MS) return "189 按键已忽略（去抖）"
+            lastTriggerAt = now
         }
         val label = labelForPackage(app, pkg)
         val ok = launchPackage(app, pkg)

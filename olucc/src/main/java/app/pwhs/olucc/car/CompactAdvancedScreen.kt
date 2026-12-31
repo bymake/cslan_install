@@ -340,6 +340,8 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             wechatForwardEnabled, wechatTarget,
             customForwardEnabled, customTarget,
         )
+        // 星号键映射开启时把原车 WHEELFUN 改为不会拉起蓝牙电话的模式，关闭时恢复
+        WheelCustomApp.scheduleWheelModeSync(context)
     }
 
     // 从系统无障碍设置返回或权限被关闭时，实时同步按键通道状态
@@ -832,6 +834,8 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                             } else {
                                 takeoverSupportEnabled = on
                                 AdvancedPrefs.setTakeoverSupportEnabled(context, on)
+                                // 接管支持关闭时会同步关闭媒体键接管，这里兜底恢复原车星号键模式
+                                WheelCustomApp.scheduleWheelModeSync(context)
                                 if (!on) {
                                     // 关闭接管支持时同步关闭媒体键接管配置，避免界面关闭但残留配置继续生效
                                     if (mediaTakeover) {

@@ -61,7 +61,7 @@ object CabinLogWatcher {
     private fun watchLoop() {
         while (running) {
             runCatching {
-                val p = ProcessBuilder("logcat", "-v", "brief", "-T", "0")
+                val p = ProcessBuilder("logcat", "-v", "brief", "-T", "1")
                     .redirectErrorStream(true)
                     .start()
                 process = p
@@ -94,6 +94,10 @@ object CabinLogWatcher {
         }
         Log.i(TAG, "CabinLog key=$code")
         val app = appContext ?: return
+        if (!WheelKeyAccessibilityService.isEnabled(app)) {
+            Log.i(TAG, "CabinLog key=$code 已忽略：按键通道未开启")
+            return
+        }
         if (code == 188 && WheelCustomApp.isWeChatMappingActive(app)) {
             WheelCustomApp.triggerWeChatMapping(app, "cabin-log188")?.let { msg ->
                 Log.i(TAG, msg)
