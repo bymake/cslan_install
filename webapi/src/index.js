@@ -41,12 +41,12 @@ export default {
     }
 
     const packageName = env.PACKAGE_NAME || "app.pwhs.universalinstaller";
-    const versionName = env.VERSION_NAME || "1.22.12";
-    const versionCode = Number.parseInt(env.VERSION_CODE || "2114", 10);
-    const apkFile = env.APK_FILE || "olucc-install-car-tv-v1.22.12-gate30-platform.apk";
+    const versionName = env.VERSION_NAME || "1.22.13";
+    const versionCode = Number.parseInt(env.VERSION_CODE || "2115", 10);
+    const apkFile = env.APK_FILE || "olucc-install-car-tv-v1.22.13-gate31-platform.apk";
     const changelog =
       env.CHANGELOG ||
-      "1.22.12：修正星号键/微信键映射开启后双执行动作：星号键映射开启时自动将原车自定义键改为不拉起蓝牙电话的模式，关闭映射自动恢复；严格校验接管支持/按键通道，修复日志按键通道的 -T 0 兼容问题。";
+      "1.22.13：修正网络调试 IPv4 无法连接问题：车机 adbd 只监听 IPv6 5555 且 IPv4 5555 被系统屏蔽，软件内新增 IPv4 5557→IPv6 5555 TCP 转发并随网络调试开关启停，界面显示 IPv4:5557，电脑可正常连接 ADB。";
     const publishedAt = env.PUBLISHED_AT || "2026-12-31";
     const publicBase = (env.PUBLIC_BASE_URL || url.origin).replace(/\/+$/, "");
 

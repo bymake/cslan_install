@@ -11,12 +11,12 @@ run_worker_first = true
 
 [vars]
 PACKAGE_NAME = "app.pwhs.universalinstaller"
-VERSION_NAME = "1.22.12"
-VERSION_CODE = "2114"
-APK_FILE = "olucc-install-car-tv-v1.22.12-gate30-platform.apk"
+VERSION_NAME = "1.22.13"
+VERSION_CODE = "2115"
+APK_FILE = "olucc-install-car-tv-v1.22.13-gate31-platform.apk"
 # 留空时自动使用请求域名，例如 https://api.olucc.com
 PUBLIC_BASE_URL = ""
-CHANGELOG = "1.22.12：修正星号键/微信键映射开启后双执行动作：星号键映射开启时自动将原车自定义键改为不拉起蓝牙电话的模式，关闭映射自动恢复；严格校验接管支持/按键通道，修复日志按键通道的 -T 0 兼容问题。"
+CHANGELOG = "1.22.13：修正网络调试 IPv4 无法连接问题：车机 adbd 只监听 IPv6 5555 且 IPv4 5555 被系统屏蔽，软件内新增 IPv4 5557→IPv6 5555 TCP 转发并随网络调试开关启停，界面显示 IPv4:5557，电脑可正常连接 ADB。"
 PUBLISHED_AT = "2026-12-31"
 
 # 服务端通知（GET /api/app/notice）

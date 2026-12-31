@@ -72,7 +72,8 @@ object AdvancedPrefs {
         if (AppModeStore.saved(ctx) != AppMode.CAR) return false
         val mediaActive = mediaTakeover(ctx) && takeoverSupportEnabled(ctx)
         return backgroundEnabled(ctx) || mediaActive || engineHeatEnabled(ctx) ||
-            passengerEngineHeatEnabled(ctx) || hiCarEnabled(ctx) || carPlayTakeoverEnabled(ctx)
+            passengerEngineHeatEnabled(ctx) || hiCarEnabled(ctx) || carPlayTakeoverEnabled(ctx) ||
+            networkDebugEnabled(ctx)
     }
 
     // ---- 网络调试（手动开启本机 adbd TCP 5555，从 HiCarBridge 抽出的独立功能） ----

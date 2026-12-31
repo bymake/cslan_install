@@ -283,12 +283,15 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             } else {
                 // 2) 没有写系统设置权限时，自动开本机网络调试，经 OpenHC 同一把 ADB 钥匙以 shell 身份授权
                 val netReady = withContext(Dispatchers.IO) {
-                    runCatching { NetworkDebug.apply(context, true) }.getOrDefault(false)
+                    // 先落盘再 apply：保活服务/转发依赖 network_debug_enabled 保持常驻；失败则回滚
+                    AdvancedPrefs.setNetworkDebugEnabled(context, true)
+                    val ready = runCatching { NetworkDebug.apply(context, true) }.getOrDefault(false)
+                    if (!ready) AdvancedPrefs.setNetworkDebugEnabled(context, false)
+                    ready
                 }
                 if (netReady) {
                     usedNetwork = true
                     networkDebugEnabled = true
-                    AdvancedPrefs.setNetworkDebugEnabled(context, true)
                     networkDebugEndpoint = NetworkDebug.endpoint()
                     message = "正在连接本机网络调试，请在车机上点击「允许调试」…"
                     val result = withContext(Dispatchers.IO) {
@@ -314,10 +317,12 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                 }
                 // 网络调试原先是关闭的，授权结束（无论成功失败）自动恢复关闭，并同步界面状态
                 if (usedNetwork && !prevNetwork) {
-                    withContext(Dispatchers.IO) { runCatching { NetworkDebug.apply(context, false) } }
+                    withContext(Dispatchers.IO) {
+                        AdvancedPrefs.setNetworkDebugEnabled(context, false)
+                        runCatching { NetworkDebug.apply(context, false) }
+                    }
                     networkDebugEnabled = false
                     networkDebugEndpoint = ""
-                    AdvancedPrefs.setNetworkDebugEnabled(context, false)
                 }
             }
 
@@ -808,7 +813,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                 networkDebugEndpoint = if (on) NetworkDebug.endpoint() else ""
                                 message = result.fold(
                                     onSuccess = {
-                                        if (on) "网络调试已开启（ADB TCP 5555）" else "网络调试已关闭"
+                                        if (on) "网络调试已开启（ADB TCP 5557）" else "网络调试已关闭"
                                     },
                                     onFailure = { "网络调试失败：${friendlyError(it)}" },
                                 )

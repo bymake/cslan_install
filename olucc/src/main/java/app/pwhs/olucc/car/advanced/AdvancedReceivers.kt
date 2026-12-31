@@ -20,8 +20,19 @@ class AdvancedBootReceiver : BroadcastReceiver() {
             runCatching { HiCarBridge.prepareBootEnvironment(context) }
                 .onFailure { android.util.Log.w("CarTools", "开机 HiCar USB 环境处理失败：${it.javaClass.simpleName}: ${it.message}") }
             if (AdvancedPrefs.networkDebugEnabled(context)) {
-                runCatching { NetworkDebug.apply(context, true) }
-                    .onFailure { android.util.Log.w("CarTools", "开机恢复网络调试失败：${it.javaClass.simpleName}: ${it.message}") }
+                // 网络调试需要等待 adbd 重启并做 TCP 探测，不能在主线程执行，交给后台线程并 goAsync 保活。
+                val appContext = context.applicationContext
+                val pending = goAsync()
+                Thread({
+                    try {
+                        runCatching { NetworkDebug.apply(appContext, true) }
+                            .onFailure {
+                                android.util.Log.w("CarTools", "开机恢复网络调试失败：${it.javaClass.simpleName}: ${it.message}")
+                            }
+                    } finally {
+                        pending.finish()
+                    }
+                }, "boot-network-debug").start()
             }
             runCatching {
                 val msg = WheelCustomApp.triggerAutoStart(context, "boot")

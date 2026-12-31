@@ -40,6 +40,7 @@ class AdvancedKeepAliveService : Service() {
                 return
             }
             if (AdvancedPrefs.backgroundEnabled(this@AdvancedKeepAliveService)) syncOnce()
+            runCatching { NetworkDebug.syncProxy(this@AdvancedKeepAliveService) }
             if (::handler.isInitialized) {
                 handler.postDelayed(this, SYNC_INTERVAL_MS)
             }
@@ -58,6 +59,7 @@ class AdvancedKeepAliveService : Service() {
     override fun onCreate() {
         super.onCreate()
         if (AppModeStore.saved(this) != AppMode.CAR) {
+            NetworkDebug.stopProxy()
             stopSelf()
             return
         }
@@ -71,12 +73,14 @@ class AdvancedKeepAliveService : Service() {
         workerThread = HandlerThread("advanced-keepalive").apply { start() }
         handler = Handler(workerThread.looper)
         scheduleWatchdog()
+        handler.post { runCatching { NetworkDebug.syncProxy(this@AdvancedKeepAliveService) } }
         handler.post(tick)
         handler.post(engineTick)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (AppModeStore.saved(this) != AppMode.CAR || !AdvancedPrefs.keepAliveNeeded(this)) {
+            NetworkDebug.stopProxy()
             ensureWheelMediaKeys() // 走"接管已关闭"分支：注销按键接收器
             CarPlayTakeover.shutdown()
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -86,11 +90,15 @@ class AdvancedKeepAliveService : Service() {
         startForegroundCompat(buildNotification(lastNotificationText.ifBlank { "后台保活运行中" }))
         ensureWheelMediaKeys()
         CarPlayTakeover.apply(this)
+        if (::handler.isInitialized) {
+            handler.post { runCatching { NetworkDebug.syncProxy(this@AdvancedKeepAliveService) } }
+        }
         scheduleWatchdog()
         return START_STICKY
     }
 
     override fun onDestroy() {
+        NetworkDebug.stopProxy()
         CarPlayTakeover.shutdown()
         unregisterWheelReceiver()
         if (::handler.isInitialized) handler.removeCallbacksAndMessages(null)
