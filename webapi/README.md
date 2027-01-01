@@ -9,18 +9,22 @@
 
 | 包名 | 说明 | 签名 | 默认 APK |
 | --- | --- | --- | --- |
-| `app.pwhs.universalinstaller` | 老通用版 API（对外名称：爱东智途），兼容旧设备更新 | 平台签 | `cslan_install-v1.22.14-gate32-platform.apk` |
-| `app.cslan.install.public` | 公签发布版，名称/图标保持通用安装 | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.00.apk` |
-| `app.cslan.install.private.ad` | AD 渠道平台签版，名称/图标为智途爱东 | 平台签 | `cslan_install-private-ad-v1.23.00-platform.apk` |
+| `app.pwhs.universalinstaller` | 旧通用包升级桥（升级为智途爱东并切到新接口） | 平台签 | `cslan_install-universal-legacy-v1.23.01-platform.apk` |
+| `app.olucc.install.public` | 旧公签包升级桥 | 个签 `olucc-key-qm` | `cslan_install-public-legacy-v1.23.01.apk` |
+| `app.olucc.install.private.ad` | 旧智途爱东包升级桥 | 平台签 | `cslan_install-private-ad-legacy-v1.23.01-platform.apk` |
+| `app.cslan.install.public` | 新公签发布版（名称/图标通用安装） | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.01.apk` |
+| `app.cslan.install.private.ad` | 新智途爱东平台签版 | 平台签 | `cslan_install-private-ad-v1.23.01-platform.apk` |
+
+旧包名接口只负责让已安装客户端原地升级；升级后的 APK 改用新包名接口并携带 `channel=<xxx>Legacy` 获取后续更新与通知，对应 `variants` 中的兼容 APK。
 
 ## 接口
 
 - `GET /api/health`
-- `GET /api/app/version?package=<包名>&versionCode=2115`
-- `GET /api/app/notice?package=<包名>`
-- `GET /api/app/download?package=<包名>`
+- `GET /api/app/version?package=<包名>&versionCode=2118&channel=<可选通道>`
+- `GET /api/app/notice?package=<包名>&channel=<可选通道>`
+- `GET /api/app/download?package=<包名>&channel=<可选通道>`
 
-不带 `package` 参数时默认走老包名 `app.pwhs.universalinstaller`，保证旧版本客户端兼容。
+不带 `package` 参数时默认走旧通用包 `app.pwhs.universalinstaller`，保证旧版本客户端兼容。
 
 ## 浏览器直装页面（站点根目录 `/`）
 
@@ -34,11 +38,11 @@
 
 ```json
 {
-  "name": "爱东智途",
+  "name": "智途爱东",
   "packageName": "app.pwhs.universalinstaller",
-  "versionName": "1.23.00",
+  "versionName": "1.23.01",
   "apk": "/api/app/download?package=app.pwhs.universalinstaller",
-  "size": 3854650
+  "size": 3947753
 }
 ```
 
@@ -99,4 +103,4 @@ npx wrangler deploy
 
 - 公签版使用 `D:\github\and\olucc-key-qm\universal.jks`，保留 `app.cslan.install.public` 的签名一致性。
 - AD 平台签版使用 `D:\github\and\platform-key\platform.jks`，保留 `app.cslan.install.private.ad` 的签名一致性。
-- 老包 `app.pwhs.universalinstaller` 继续使用原有平台签 APK，避免旧设备无法升级。
+- 旧包 `app.pwhs.universalinstaller`、`app.olucc.install.*` 继续使用原平台签/个签的兼容升级 APK，保证旧设备可以原地升级；升级后客户端切到新包名 + legacy channel。

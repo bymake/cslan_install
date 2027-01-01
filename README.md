@@ -135,11 +135,12 @@ python server.py --config config.json
 
 ## 版本与发布
 
-当前版本 **1.23.00**（versionCode `2117`）。
+当前版本 **1.23.01**（versionCode `2118`）。
 
 - App 版本号写在 `cslan/build.gradle.kts`，同时用于生成 `BuildConfig` 兜底版本号
 - 版本检查地址由 `BuildConfig.VERSION_API_BASE_URL` 注入（`https://api.cslan.com/`）；发布新包时同步部署 `webapi` 的 `src/apps.js`
-- 双渠道交付：公签版 `cslan_install-public-v<版本>.apk`（`app.cslan.install.public`）、智途爱东平台签版 `cslan_install-private-ad-v<版本>-platform.apk`（`app.cslan.install.private.ad`）；老兼容包 `app.pwhs.universalinstaller` 保留旧接口
+- 双渠道交付：公签版 `cslan_install-public-v<版本>.apk`（`app.cslan.install.public`）、智途爱东平台签版 `cslan_install-private-ad-v<版本>-platform.apk`（`app.cslan.install.private.ad`）
+- 旧包名兼容升级桥：`app.pwhs.universalinstaller`、`app.olucc.install.public`、`app.olucc.install.private.ad` 先原地升级，再把 API 身份切到新包名 + `channel=*Legacy` 通道
 - 默认分支为 `main`；历史改动记录见 [MODIFICATIONS.md](MODIFICATIONS.md)
 
 ---

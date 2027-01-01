@@ -1,24 +1,33 @@
 /**
  * 各发行渠道的版本与通知配置（多个包名共用同一个 Worker / 域名）。
  *
- * 注意：
- * - 每个包名必须使用自己独立的 applicationId 和签名证书；
- * - apkFile 对应 public/ 目录下的实际文件名；
- * - notice 按包名独立配置，id 改变后车机会再次弹窗。
+ * 兼容说明：
+ * - 旧包名 app.pwhs.universalinstaller / app.olucc.install.public / app.olucc.install.private.ad
+ *   只用于让已安装客户端收到同包名、同签名的升级桥 APK；
+ * - 升级桥安装后，客户端改用新包名 app.cslan.install.* + channel=*Legacy 查询，
+ *   旧包名接口不再参与后续更新与通知；
+ * - 新安装用户直接走 app.cslan.install.public / app.cslan.install.private.ad。
  */
 export const DEFAULT_PACKAGE = "app.pwhs.universalinstaller";
 
+const DISABLED_NOTICE = {
+  enabled: false,
+  id: "",
+  title: "",
+  content: "",
+};
+
 export const APPS = {
-  // 老版本通用安装包（保留原接口，方便旧设备继续升级；对外名称为爱东智途）
+  // 旧通用包：同包名原地升级为智途爱东版（平台签），升级后切到新接口 universalLegacy 通道。
   [DEFAULT_PACKAGE]: {
-    appName: "爱东智途",
-    versionName: "1.22.14",
-    versionCode: 2116,
-    apkFile: "cslan_install-v1.22.14-gate32-platform.apk",
+    appName: "智途爱东",
+    versionName: "1.23.01",
+    versionCode: 2118,
+    apkFile: "cslan_install-universal-legacy-v1.23.01-platform.apk",
     changelog:
-      "1.22.14：微信键映射改为功能开发中占位（选择应用和开关不可操作）；回退上传页改动；更新联系方式与文案。",
+      "1.23.01：旧通用包原地升级为智途爱东版，升级后切换到 api.cslan.com 新接口。",
     publishedAt: "2027-01-01",
-    noticeUpdatedAt: "2026-12-31",
+    noticeUpdatedAt: "2027-01-01",
     notice: {
       enabled: true,
       id: "newyear-2027",
@@ -27,39 +36,80 @@ export const APPS = {
     },
   },
 
-  // 渠道 1：个签发布版，名称/图标保持“通用安装”
-  "app.cslan.install.public": {
+  // 旧公签包：仅负责迁移到新接口 publicLegacy 通道。
+  "app.olucc.install.public": {
     appName: "通用安装",
-    versionName: "1.23.00",
-    versionCode: 2117,
-    apkFile: "cslan_install-public-v1.23.00.apk",
+    versionName: "1.23.01",
+    versionCode: 2118,
+    apkFile: "cslan_install-public-legacy-v1.23.01.apk",
     changelog:
-      "1.23.00：升级版本号规则；优化公签发布渠道，使用独立包名、独立在线更新与独立通知。",
+      "1.23.01：旧公签包原地升级，随后使用 api.cslan.com 新接口进行更新与接收通知。",
     publishedAt: "2027-01-01",
     noticeUpdatedAt: "2027-01-01",
-    notice: {
-      enabled: false,
-      id: "public-notice",
-      title: "",
-      content: "",
+    notice: DISABLED_NOTICE,
+  },
+
+  // 旧智途爱东包：仅负责迁移到新接口 privateAdLegacy 通道。
+  "app.olucc.install.private.ad": {
+    appName: "智途爱东",
+    versionName: "1.23.01",
+    versionCode: 2118,
+    apkFile: "cslan_install-private-ad-legacy-v1.23.01-platform.apk",
+    changelog:
+      "1.23.01：旧智途爱东包原地升级，随后使用 api.cslan.com 新接口进行更新与接收通知。",
+    publishedAt: "2027-01-01",
+    noticeUpdatedAt: "2027-01-01",
+    notice: DISABLED_NOTICE,
+  },
+
+  // 新公签渠道：新安装包 + 旧公签升级桥通道。
+  "app.cslan.install.public": {
+    appName: "通用安装",
+    versionName: "1.23.01",
+    versionCode: 2118,
+    apkFile: "cslan_install-public-v1.23.01.apk",
+    changelog:
+      "1.23.01：新增旧包名兼容升级桥；新包名使用独立在线更新与独立通知。",
+    publishedAt: "2027-01-01",
+    noticeUpdatedAt: "2027-01-01",
+    notice: DISABLED_NOTICE,
+    variants: {
+      publicLegacy: {
+        versionName: "1.23.01",
+        versionCode: 2118,
+        apkFile: "cslan_install-public-legacy-v1.23.01.apk",
+        changelog:
+          "1.23.01：旧公签包已完成新接口迁移，可继续通过 cslan 新接口更新。",
+      },
     },
   },
 
-  // 渠道 2：AD 渠道平台签版，名称/图标为“智途爱东”
+  // 新智途爱东渠道：新安装包 + 旧智途爱东包、旧通用包两个升级桥通道。
   "app.cslan.install.private.ad": {
     appName: "智途爱东",
-    versionName: "1.23.00",
-    versionCode: 2117,
-    apkFile: "cslan_install-private-ad-v1.23.00-platform.apk",
+    versionName: "1.23.01",
+    versionCode: 2118,
+    apkFile: "cslan_install-private-ad-v1.23.01-platform.apk",
     changelog:
-      "1.23.00：升级版本号规则；优化智途爱东 AD 渠道，使用独立包名、独立在线更新与独立通知。",
+      "1.23.01：新增旧包名兼容升级桥；新包名使用独立在线更新与独立通知。",
     publishedAt: "2027-01-01",
     noticeUpdatedAt: "2027-01-01",
-    notice: {
-      enabled: false,
-      id: "private-ad-notice",
-      title: "",
-      content: "",
+    notice: DISABLED_NOTICE,
+    variants: {
+      privateAdLegacy: {
+        versionName: "1.23.01",
+        versionCode: 2118,
+        apkFile: "cslan_install-private-ad-legacy-v1.23.01-platform.apk",
+        changelog:
+          "1.23.01：旧智途爱东包已完成新接口迁移，可继续通过 cslan 新接口更新。",
+      },
+      universalLegacy: {
+        versionName: "1.23.01",
+        versionCode: 2118,
+        apkFile: "cslan_install-universal-legacy-v1.23.01-platform.apk",
+        changelog:
+          "1.23.01：旧通用包已升级为智途爱东版，并切换至 cslan 新接口。",
+      },
     },
   },
 };

@@ -35,7 +35,20 @@ function json(data, status = 200) {
 
 function resolvePackage(url) {
   const pkg = (url.searchParams.get("package") || DEFAULT_PACKAGE).trim();
-  return { pkg, app: APPS[pkg] || null };
+  const channel = (url.searchParams.get("channel") || "").trim();
+  const base = APPS[pkg] || null;
+  if (!base) return { pkg, channel, app: null };
+  const variant = channel && base.variants && base.variants[channel];
+  return {
+    pkg,
+    channel,
+    app: variant ? { ...base, ...variant, notice: variant.notice || base.notice } : base,
+  };
+}
+
+function downloadPath(pkg, channel) {
+  const base = `/api/app/download?package=${encodeURIComponent(pkg)}`;
+  return channel ? `${base}&channel=${encodeURIComponent(channel)}` : base;
 }
 
 function normalizeNotice(raw) {
@@ -187,7 +200,7 @@ export default {
       if (method !== "GET" && method !== "HEAD") {
         return json({ ok: false, error: "Method Not Allowed" }, 405);
       }
-      const { pkg, app } = resolvePackage(url);
+      const { pkg, channel, app } = resolvePackage(url);
       if (!app) {
         return json({ ok: false, error: `未知包名: ${pkg}` }, 404);
       }
@@ -200,7 +213,7 @@ export default {
         packageName: pkg,
         versionName: app.versionName,
         versionCode: app.versionCode,
-        downloadUrl: `${publicBase}/api/app/download?package=${encodeURIComponent(pkg)}`,
+        downloadUrl: `${publicBase}${downloadPath(pkg, channel)}`,
         changelog: app.changelog,
         publishedAt: app.publishedAt,
       };

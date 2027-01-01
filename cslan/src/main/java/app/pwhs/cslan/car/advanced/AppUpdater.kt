@@ -42,15 +42,24 @@ object AppUpdater {
     )
 
     fun checkVersion(packageName: String, versionCode: Long): VersionInfo {
-        val json = AdvancedApi(VERSION_API_BASE_URL).get(AdvancedApi.versionPath(packageName, versionCode))
+        val apiPackage = BuildConfig.VERSION_API_PACKAGE.ifBlank { packageName }
+        val path = AdvancedApi.versionPath(apiPackage, versionCode) + apiChannelSuffix()
+        val json = AdvancedApi(VERSION_API_BASE_URL).get(path)
         return parse(json)
     }
 
     /** 拉取服务端下发的通知；按包名区分渠道，无通知时返回 enabled=false。 */
     fun checkNotice(packageName: String): NoticeInfo {
-        val pkg = java.net.URLEncoder.encode(packageName, "UTF-8")
-        val json = AdvancedApi(VERSION_API_BASE_URL).get("/api/app/notice?package=$pkg", auth = false)
+        val apiPackage = BuildConfig.VERSION_API_PACKAGE.ifBlank { packageName }
+        val pkg = java.net.URLEncoder.encode(apiPackage, "UTF-8")
+        val json = AdvancedApi(VERSION_API_BASE_URL).get("/api/app/notice?package=$pkg${apiChannelSuffix()}", auth = false)
         return parseNotice(json)
+    }
+
+    private fun apiChannelSuffix(): String {
+        val channel = BuildConfig.VERSION_API_CHANNEL.trim()
+        if (channel.isEmpty()) return ""
+        return "&channel=${java.net.URLEncoder.encode(channel, "UTF-8")}"
     }
 
     private fun parseNotice(json: JSONObject): NoticeInfo = NoticeInfo(
