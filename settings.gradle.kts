@@ -25,11 +25,8 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Universal Installer"
-include(":app")
+rootProject.name = "Cslan Install"
 include(":core")
-include(":updater")
 include(":cslan")
 include(":openhc")
 include(":cslan-baselineprofile")
-include(":wearos")

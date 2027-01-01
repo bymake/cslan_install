@@ -57,9 +57,8 @@ class BaselineProfileGenerator {
     }
 
     private companion object {
-        // The applicationId, not the namespace: cslan/build.gradle.kts sets
-        // applicationId is shared with :app for the Play listing; the namespace is app.pwhs.cslan.
-        const val PACKAGE = "app.pwhs.universalinstaller"
+        // 渠道包名（公签版）；namespace 为 app.pwhs.cslan。
+        const val PACKAGE = "app.cslan.install.public"
         const val TIMEOUT_MS = 5_000L
     }
 }

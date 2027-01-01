@@ -1,4 +1,4 @@
-name: Build and Test
+name: Build Cslan Debug
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
 
       - name: Setup Gradle
@@ -28,15 +28,12 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Run Gradle Build
-        run: ./gradlew :app:assembleOpensourceDebug :cslan:assembleDebug :wearos:assembleDebug
+      - name: Build cslan debug flavors
+        run: ./gradlew :cslan:assemblePublicDebug :cslan:assemblePrivateAdDebug --console=plain
 
       - name: Upload debug APKs
         uses: actions/upload-artifact@v4
         with:
-          name: debug-apks
-          path: |
-            app/build/outputs/apk/opensource/debug/*.apk
-            cslan/build/outputs/apk/debug/*.apk
-            wearos/build/outputs/apk/debug/*.apk
+          name: cslan-debug-apks
+          path: cslan/build/outputs/apk/*/debug/*.apk
           retention-days: 14
