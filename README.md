@@ -139,7 +139,7 @@ python server.py --config config.json
 
 - App 版本号写在 `olucc/build.gradle.kts`，同时用于生成 `BuildConfig` 兜底版本号
 - 版本检查地址固定在 `AppUpdater.VERSION_API_BASE_URL`（`https://api.olucc.com/`），编译期写死；发布新包时同步生产版本服务的 `app_version`
-- 单 APK 交付：`./gradlew :olucc:assembleRelease`，产物命名为 `olucc-install-car-tv-v1.20.0.apk`
+- 单 APK 交付：`./gradlew :olucc:assembleRelease`，产物命名为 `olucc_install-v1.20.0.apk`
 - 默认分支为 `main`；历史改动记录见 [MODIFICATIONS.md](MODIFICATIONS.md)
 
 ---

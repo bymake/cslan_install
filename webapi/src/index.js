@@ -102,7 +102,7 @@ async function apkAssetSize(env, url, apkFile) {
 
 /** 生成安装页读取的 app.json，与 /api/app/download 共用同一份版本配置。 */
 async function installManifest(env, url) {
-  const apkFile = env.APK_FILE || "olucc-install-car-tv-v1.22.14-gate32-platform.apk";
+  const apkFile = env.APK_FILE || "olucc_install-v1.22.14-gate32-platform.apk";
   const size = await apkAssetSize(env, url, apkFile);
 
   return {
@@ -134,7 +134,7 @@ export default {
     const packageName = env.PACKAGE_NAME || "app.pwhs.universalinstaller";
     const versionName = env.VERSION_NAME || "1.22.14";
     const versionCode = Number.parseInt(env.VERSION_CODE || "2116", 10);
-    const apkFile = env.APK_FILE || "olucc-install-car-tv-v1.22.14-gate32-platform.apk";
+    const apkFile = env.APK_FILE || "olucc_install-v1.22.14-gate32-platform.apk";
     const changelog =
       env.CHANGELOG ||
       "1.22.14：微信键映射改为功能开发中占位（选择应用和开关不可操作）；回退上传页改动；更新联系方式与文案。";

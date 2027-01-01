@@ -14,7 +14,7 @@ APP_NAME = "通用安装"
 PACKAGE_NAME = "app.pwhs.universalinstaller"
 VERSION_NAME = "1.22.14"
 VERSION_CODE = "2116"
-APK_FILE = "olucc-install-car-tv-v1.22.14-gate32-platform.apk"
+APK_FILE = "olucc_install-v1.22.14-gate32-platform.apk"
 # 留空时自动使用请求域名，例如 https://api.olucc.com
 PUBLIC_BASE_URL = ""
 CHANGELOG = "1.22.14：微信键映射改为功能开发中占位（选择应用和开关不可操作）；回退上传页改动；更新联系方式与文案。"
