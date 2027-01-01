@@ -41,13 +41,13 @@ export default {
     }
 
     const packageName = env.PACKAGE_NAME || "app.pwhs.universalinstaller";
-    const versionName = env.VERSION_NAME || "1.22.13";
-    const versionCode = Number.parseInt(env.VERSION_CODE || "2115", 10);
-    const apkFile = env.APK_FILE || "olucc-install-car-tv-v1.22.13-gate31-platform.apk";
+    const versionName = env.VERSION_NAME || "1.22.14";
+    const versionCode = Number.parseInt(env.VERSION_CODE || "2116", 10);
+    const apkFile = env.APK_FILE || "olucc-install-car-tv-v1.22.14-gate32-platform.apk";
     const changelog =
       env.CHANGELOG ||
-      "1.22.13：修正网络调试 IPv4 无法连接问题：车机 adbd 只监听 IPv6 5555 且 IPv4 5555 被系统屏蔽，软件内新增 IPv4 5557→IPv6 5555 TCP 转发并随网络调试开关启停，界面显示 IPv4:5557，电脑可正常连接 ADB。";
-    const publishedAt = env.PUBLISHED_AT || "2026-12-31";
+      "1.22.14：微信键映射改为功能开发中占位（选择应用和开关不可操作）；回退上传页改动；更新联系方式与文案。";
+    const publishedAt = env.PUBLISHED_AT || "2027-01-01";
     const publicBase = (env.PUBLIC_BASE_URL || url.origin).replace(/\/+$/, "");
 
     let notice = {

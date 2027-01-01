@@ -89,7 +89,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val REPO_URL = "极致玩家俱乐部 重构 QQ 133205"
+private const val REPO_URL = "Mail: Bycine@Gmail.com"
 
 
 /**

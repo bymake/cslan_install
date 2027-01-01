@@ -552,7 +552,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         AdvButton("微信键", {
                             runAction("微信键") {
-                                WheelCustomApp.triggerWeChatKey(context, "ui-button")
+                                "微信键 功能开发中"
                             }
                         }, enabled = !busy, compact = true, primary = false, modifier = Modifier.weight(1f))
                         AdvButton("星号键", {
@@ -617,35 +617,20 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            InlineButton("选择应用", { pickerMode = "wechat" }, enabled = !busy)
+                            InlineButton("选择应用", {}, enabled = false)
                             Text(
-                                "当前：${wechatAppLabel.ifBlank { "未选择" }}",
+                                "当前：功能开发中",
                                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-                                fontWeight = if (wechatAppLabel.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
-                                color = if (wechatAppLabel.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
-                                else MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Normal,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
                             TouchSwitch(
-                                checked = wechatForwardEnabled && mappingSwitchEnabled,
-                                enabled = mappingSwitchEnabled,
-                                onCheckedChange = { on ->
-                                    val channelOn = WheelKeyAccessibilityService.isEnabled(context)
-                                    keyChannelOn = channelOn
-                                    if (on && !(mediaTakeover && channelOn)) {
-                                        message = if (!mediaTakeover) "请先开启接管媒体键"
-                                        else "按键通道未开启：请先开启无障碍权限"
-                                    } else if (on && wechatAppPackage.isBlank()) {
-                                        message = "请先选择微信键映射应用"
-                                    } else {
-                                        wechatForwardEnabled = on
-                                        persistWheel()
-                                        message = if (on) "微信键映射已开启：${wechatAppLabel.ifBlank { wechatAppPackage }}"
-                                        else "微信键映射已关闭（不参与原有微信键逻辑）"
-                                    }
-                                },
+                                checked = false,
+                                enabled = false,
+                                onCheckedChange = {},
                                 compact = true,
                             )
                         }

@@ -26,7 +26,7 @@
     <string name="tv_settings_section_appearance">外貌</string>
     <string name="tv_settings_section_language">语言</string>
     <string name="tv_settings_section_project">项目</string>
-    <string name="tv_settings_open_source_title">联系方式</string>
+    <string name="tv_settings_open_source_title">Build</string>
     <string name="tv_settings_scan_to_view"></string>
     <string name="tv_manage_title">已安装的应用程序</string>
     <string name="tv_manage_filter_user">用户</string>
