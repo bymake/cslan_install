@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#3157d5" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta
+      name="description"
+      content="通过 WebUSB ADB 将本站 APK 直接安装到已开启 USB 调试的 Android 设备。"
+    />
+    <title>WebUSB ADB Install</title>
+    <script type="module" crossorigin src="./assets/index-DhAV5_TI.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DcqmxBos.css">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="WebUSB ADB Install 首页">
+          <span class="brand-mark" aria-hidden="true">A</span>
+          <span>WebUSB <strong>ADB Install</strong></span>
+        </a>
+        <span id="supportBadge" class="support-badge">正在检查浏览器</span>
+      </header>
+
+      <section class="hero" aria-labelledby="pageTitle">
+        <p class="eyebrow">DIRECT ANDROID INSTALL</p>
+        <h1 id="pageTitle">连接设备，<br />直接安装应用。</h1>
+        <p class="hero-copy">
+          无需安装 ADB 工具。安装包只从本站读取，通过浏览器直接传输到已开启 USB 调试的 Android 设备。
+        </p>
+      </section>
+
+      <section class="installer" aria-label="APK 安装器">
+        <div class="app-summary">
+          <div id="appIcon" class="app-icon" aria-hidden="true">APK</div>
+          <div class="app-copy">
+            <p class="section-label">待安装应用</p>
+            <h2 id="appName">正在读取应用清单…</h2>
+            <p id="appMeta" class="muted">apps/app.json</p>
+          </div>
+        </div>
+
+        <div id="notice" class="notice hidden" role="alert"></div>
+
+        <div class="device-block">
+          <div class="field-heading">
+            <label for="deviceSelect">目标设备</label>
+            <button id="addDeviceButton" class="text-button" type="button">添加 USB 设备</button>
+          </div>
+          <select id="deviceSelect" disabled>
+            <option>尚未授权设备</option>
+          </select>
+          <p id="deviceHint" class="field-hint">
+            点击安装后选择设备。首次连接时，请在目标手机上允许 USB 调试。
+          </p>
+        </div>
+
+        <button id="installButton" class="install-button" type="button" disabled>
+          <span id="installButtonText">准备中</span>
+          <span class="button-arrow" aria-hidden="true">→</span>
+        </button>
+
+        <div id="progressPanel" class="progress-panel" aria-live="polite">
+          <div class="status-line">
+            <span id="statusIcon" class="status-icon" aria-hidden="true"></span>
+            <div>
+              <p id="statusTitle" class="status-title">等待操作</p>
+              <p id="statusDetail" class="status-detail">支持 Windows Chrome / Edge 和 Android Chrome</p>
+            </div>
+            <span id="progressText" class="progress-text"></span>
+          </div>
+          <div id="progressTrack" class="progress-track hidden" aria-hidden="true">
+            <div id="progressBar" class="progress-bar"></div>
+          </div>
+        </div>
+
+        <details id="technicalDetails" class="technical-details hidden">
+          <summary>技术详情</summary>
+          <pre id="technicalText"></pre>
+        </details>
+      </section>
+
+      <section class="requirements" aria-label="使用条件">
+        <div>
+          <span class="requirement-number">01</span>
+          <h3>打开 USB 调试</h3>
+          <p>目标 Android 设备需开启开发者选项和 USB 调试，并保持屏幕可操作。</p>
+        </div>
+        <div>
+          <span class="requirement-number">02</span>
+          <h3>连接数据线与 OTG</h3>
+          <p>电脑使用 USB 数据线；Android 主机使用 OTG 或 C-to-C 数据线连接另一台设备。</p>
+        </div>
+        <div>
+          <span class="requirement-number">03</span>
+          <h3>关闭 ADB 占用</h3>
+          <p>如果无法连接，请关闭 adb.exe、Android Studio、手机助手等占用 USB 的程序。</p>
+        </div>
+      </section>
+
+      <footer>
+        <span>单 APK · 单设备 · 覆盖升级</span>
+        <span>纯 WebUSB，不支持网络 ADB</span>
+      </footer>
+    </main>
+  </body>
+</html>

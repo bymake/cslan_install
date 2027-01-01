@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "build:installer": "npm --prefix installer install --no-fund --no-audit && npm --prefix installer run build && node scripts/sync-installer.mjs",
+    "test:installer": "npm --prefix installer test"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

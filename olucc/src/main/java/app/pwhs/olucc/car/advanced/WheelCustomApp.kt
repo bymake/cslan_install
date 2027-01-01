@@ -252,7 +252,7 @@ object WheelCustomApp {
         val pkg = selectedPackage(app)
         if (pkg.isBlank()) {
             Log.i(TAG, "189 自定义键未选择应用 source=$source")
-            return "189 未选择应用"
+            return "星号键 未选择应用"
         }
         val now = SystemClock.elapsedRealtime()
         synchronized(lock) {

@@ -10,6 +10,7 @@ binding = "ASSETS"
 run_worker_first = true
 
 [vars]
+APP_NAME = "通用安装"
 PACKAGE_NAME = "app.pwhs.universalinstaller"
 VERSION_NAME = "1.22.14"
 VERSION_CODE = "2116"
