@@ -19,11 +19,11 @@ export const APPS = {
   // 旧通用包接口：返回新包名智途爱东 APK，安装后是一个新的独立应用。
   [DEFAULT_PACKAGE]: {
     appName: "智途爱东",
-    versionName: "1.23.02",
-    versionCode: 2119,
-    apkFile: "cslan_install-private-ad-v1.23.02-platform.apk",
+    versionName: "1.23.03",
+    versionCode: 2120,
+    apkFile: "cslan_install-private-ad-v1.23.03-platform.apk",
     changelog:
-      "1.23.02：下载并安装新包名智途爱东版（app.cslan.install.private.ad），老版本无需卸载。",
+      "1.23.03：下载并安装新包名智途爱东版（app.cslan.install.private.ad），老版本无需卸载。",
     publishedAt: "2027-01-01",
     noticeUpdatedAt: "2027-01-01",
     notice: {
@@ -37,11 +37,11 @@ export const APPS = {
   // 旧公签包接口：返回新公签包 APK。
   "app.olucc.install.public": {
     appName: "通用安装",
-    versionName: "1.23.02",
-    versionCode: 2119,
-    apkFile: "cslan_install-public-v1.23.02.apk",
+    versionName: "1.23.03",
+    versionCode: 2120,
+    apkFile: "cslan_install-public-v1.23.03.apk",
     changelog:
-      "1.23.02：下载并安装新包名公签版（app.cslan.install.public）。",
+      "1.23.03：下载并安装新包名公签版（app.cslan.install.public），清理未使用图片资源。",
     publishedAt: "2027-01-01",
     noticeUpdatedAt: "2027-01-01",
     notice: DISABLED_NOTICE,
@@ -50,11 +50,11 @@ export const APPS = {
   // 旧智途爱东包接口：返回新智途爱东包 APK。
   "app.olucc.install.private.ad": {
     appName: "智途爱东",
-    versionName: "1.23.02",
-    versionCode: 2119,
-    apkFile: "cslan_install-private-ad-v1.23.02-platform.apk",
+    versionName: "1.23.03",
+    versionCode: 2120,
+    apkFile: "cslan_install-private-ad-v1.23.03-platform.apk",
     changelog:
-      "1.23.02：下载并安装新包名智途爱东版（app.cslan.install.private.ad）。",
+      "1.23.03：下载并安装新包名智途爱东版（app.cslan.install.private.ad），更新 AD 渠道 Logo。",
     publishedAt: "2027-01-01",
     noticeUpdatedAt: "2027-01-01",
     notice: DISABLED_NOTICE,
@@ -63,10 +63,10 @@ export const APPS = {
   // 新公签渠道。
   "app.cslan.install.public": {
     appName: "通用安装",
-    versionName: "1.23.02",
-    versionCode: 2119,
-    apkFile: "cslan_install-public-v1.23.02.apk",
-    changelog: "1.23.02：新包名渠道独立更新与独立通知。",
+    versionName: "1.23.03",
+    versionCode: 2120,
+    apkFile: "cslan_install-public-v1.23.03.apk",
+    changelog: "1.23.03：清理未使用图片资源。",
     publishedAt: "2027-01-01",
     noticeUpdatedAt: "2027-01-01",
     notice: DISABLED_NOTICE,
@@ -75,10 +75,10 @@ export const APPS = {
   // 新智途爱东渠道。
   "app.cslan.install.private.ad": {
     appName: "智途爱东",
-    versionName: "1.23.02",
-    versionCode: 2119,
-    apkFile: "cslan_install-private-ad-v1.23.02-platform.apk",
-    changelog: "1.23.02：新包名渠道独立更新与独立通知。",
+    versionName: "1.23.03",
+    versionCode: 2120,
+    apkFile: "cslan_install-private-ad-v1.23.03-platform.apk",
+    changelog: "1.23.03：更新 AD 渠道 Logo 并清理未使用图片资源。",
     publishedAt: "2027-01-01",
     noticeUpdatedAt: "2027-01-01",
     notice: DISABLED_NOTICE,

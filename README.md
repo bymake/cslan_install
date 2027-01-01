@@ -135,7 +135,7 @@ python server.py --config config.json
 
 ## 版本与发布
 
-当前版本 **1.23.02**（versionCode `2119`）。
+当前版本 **1.23.03**（versionCode `2120`）。
 
 - App 版本号写在 `cslan/build.gradle.kts`，同时用于生成 `BuildConfig` 兜底版本号
 - 版本检查地址由 `BuildConfig.VERSION_API_BASE_URL` 注入（`https://api.cslan.com/`）；发布新包时同步部署 `webapi` 的 `src/apps.js`

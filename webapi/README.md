@@ -9,11 +9,11 @@
 
 | 包名 | 说明 | 签名 | 默认 APK |
 | --- | --- | --- | --- |
-| `app.pwhs.universalinstaller` | 旧通用包接口，返回新包名智途爱东 APK 用于迁移安装 | 平台签 | `cslan_install-private-ad-v1.23.02-platform.apk` |
-| `app.olucc.install.public` | 旧公签包接口，返回新公签 APK | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.02.apk` |
-| `app.olucc.install.private.ad` | 旧智途爱东包接口，返回新智途爱东 APK | 平台签 | `cslan_install-private-ad-v1.23.02-platform.apk` |
-| `app.cslan.install.public` | 新公签发布版（名称/图标通用安装） | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.02.apk` |
-| `app.cslan.install.private.ad` | 新智途爱东平台签版 | 平台签 | `cslan_install-private-ad-v1.23.02-platform.apk` |
+| `app.pwhs.universalinstaller` | 旧通用包接口，返回新包名智途爱东 APK 用于迁移安装 | 平台签 | `cslan_install-private-ad-v1.23.03-platform.apk` |
+| `app.olucc.install.public` | 旧公签包接口，返回新公签 APK | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.03.apk` |
+| `app.olucc.install.private.ad` | 旧智途爱东包接口，返回新智途爱东 APK | 平台签 | `cslan_install-private-ad-v1.23.03-platform.apk` |
+| `app.cslan.install.public` | 新公签发布版（名称/图标通用安装） | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.03.apk` |
+| `app.cslan.install.private.ad` | 新智途爱东平台签版 | 平台签 | `cslan_install-private-ad-v1.23.03-platform.apk` |
 
 旧包名接口只负责让已安装旧版下载并安装新包名 APK；新包安装后直接使用自己的新包名接口更新和接收通知。
 
@@ -40,9 +40,9 @@
 {
   "name": "智途爱东",
   "packageName": "app.pwhs.universalinstaller",
-  "versionName": "1.23.02",
+  "versionName": "1.23.03",
   "apk": "/api/app/download?package=app.pwhs.universalinstaller",
-  "size": 3947738
+  "size": 3947923
 }
 ```
 
