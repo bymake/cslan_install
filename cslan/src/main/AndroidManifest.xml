@@ -241,7 +241,7 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
-            android:taskAffinity="app.pwhs.cslan.carplay.anchor"
+            android:taskAffinity="app.cslan.install.carplay.anchor"
             android:theme="@style/Theme.UniversalInstaller.CarPlayAnchor" />
     </application>
 

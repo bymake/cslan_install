@@ -9,7 +9,7 @@
 
 | 包名 | 说明 | 签名 | 默认 APK |
 | --- | --- | --- | --- |
-| `app.cslan.install.public` | 公签发布版（名称/图标通用安装） | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.04.apk` |
+| `app.cslan.install.public` | 公签发布版（名称/图标通用安装） | 个签 `cslan-key-qm` | `cslan_install-public-v1.23.04.apk` |
 | `app.cslan.install.private.ad` | 智途爱东平台签版 | 平台签 | `cslan_install-private-ad-v1.23.04-platform.apk` |
 
 仅保留以上两个新包名渠道，旧包名接口已移除；每个渠道独立更新和接收通知。
@@ -100,6 +100,6 @@ preview_urls = false
 
 ## 注意签名
 
-- 公签版使用 `D:\github\and\olucc-key-qm\universal.jks`，保留 `app.cslan.install.public` 的签名一致性。
+- 公签版使用 `D:\github\and\cslan-key-qm\universal.jks`，保留 `app.cslan.install.public` 的签名一致性。
 - AD 平台签版使用 `D:\github\and\platform-key\platform.jks`，保留 `app.cslan.install.private.ad` 的签名一致性。
 - 仅保留 `app.cslan.install.public` 与 `app.cslan.install.private.ad` 两个渠道接口。

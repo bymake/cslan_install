@@ -19,14 +19,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.stringPreferencesKey
-import app.pwhs.core.data.local.dataStore
-import app.pwhs.core.domain.AppThemePreset
-import app.pwhs.core.domain.ThemeMode
-import app.pwhs.core.ui.theme.DarkExtendedColors
-import app.pwhs.core.ui.theme.ExtendedColors
-import app.pwhs.core.ui.theme.LightExtendedColors
-import app.pwhs.core.ui.theme.UniversalInstallerTheme
-import app.pwhs.core.ui.theme.getPresetColorScheme
+import app.cslan.core.data.local.dataStore
+import app.cslan.core.domain.AppThemePreset
+import app.cslan.core.domain.ThemeMode
+import app.cslan.core.ui.theme.DarkExtendedColors
+import app.cslan.core.ui.theme.ExtendedColors
+import app.cslan.core.ui.theme.LightExtendedColors
+import app.cslan.core.ui.theme.UniversalInstallerTheme
+import app.cslan.core.ui.theme.getPresetColorScheme
 import kotlinx.coroutines.flow.map
 
 // 界面的配色、字号和几个公共尺寸。配色不再独立维护，统一读取主应用“设置 → 外观”的深浅模式与主题色。

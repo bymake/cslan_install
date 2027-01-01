@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.pwhs.core"
+    namespace = "app.cslan.core"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) {
             minorApiLevel = 0

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "app.pwhs.cslan.baselineprofile"
+    namespace = "app.cslan.baselineprofile"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) {
             minorApiLevel = 0

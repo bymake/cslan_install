@@ -1,0 +1,191 @@
+package app.cslan.install.car.advanced
+
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.view.KeyEvent
+import io.github.gcbond.openhc.MainActivity
+import io.github.gcbond.openhc.OpenHcApp
+import io.github.gcbond.openhc.connection.ConnectionService
+import io.github.gcbond.openhc.input.MediaKeys
+import io.github.gcbond.openhc.wireless.WirelessService
+
+/**
+ * 华为 HiCar（内置 OpenHC）总开关与车机按键桥接。
+ *
+ * 车机方向盘的按键由 WheelKeyAccessibilityService / WheelMediaReceiver 捕获，
+ * 这里把车机按键转成标准 KeyEvent 交给 OpenHC 的 MediaKeys.onWindowKey：
+ *   - HiCar 已连接且手机协商好回控按键时，MediaKeys 返回 true，按键转给 HiCar 手机；
+ *   - 未开启 HiCar / 尚未连接 / OpenHC 不处理该键时返回 false，继续走本地 MediaKeyDispatcher。
+ */
+object HiCarBridge {
+    private const val TAG = "CarTools"
+
+    private val main = Handler(Looper.getMainLooper())
+
+    /** 与 OpenHC MediaKeyForwarder.KEY_CODES 一致的车机媒体键。 */
+    private val MEDIA_KEY_CODES = setOf(
+        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+        KeyEvent.KEYCODE_MEDIA_STOP,
+        KeyEvent.KEYCODE_MEDIA_NEXT,
+        KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+        KeyEvent.KEYCODE_MEDIA_REWIND,
+        KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+        KeyEvent.KEYCODE_MEDIA_PLAY,
+        KeyEvent.KEYCODE_MEDIA_PAUSE,
+    )
+
+    fun isEnabled(context: Context): Boolean = AdvancedPrefs.hiCarEnabled(context)
+
+    fun isMediaKeyCode(keyCode: Int): Boolean = keyCode in MEDIA_KEY_CODES
+
+    /**
+     * 本车机 CarPlay/手机互联 USB 口对应 a600000.dwc3，默认 mode=usb 为从设备。
+     * 有线 HiCar 需要车机作为 USB 主机，通过车厂工程属性把 a600000 切到 host：
+     *   persist.vendor.usb.carplay.switch.mode=host 会触发 init 的 setmode_host 服务。
+     */
+    fun applyUsbHostMode() {
+        runCatching {
+            execShell("setprop persist.vendor.usb.carplay.switch.mode host; setprop sys.usb.config host")
+        }.onFailure { Log.w(TAG, "切换 USB 主机模式失败：${it.javaClass.simpleName}: ${it.message}") }
+    }
+
+    /** 关闭 HiCar 时把车机 Type-C 口切回默认从设备模式（恢复 USB adb / 原车 USB 模式）。 */
+    fun restoreUsbDeviceMode() {
+        runCatching {
+            execShell("setprop persist.vendor.usb.carplay.switch.mode usb")
+        }.onFailure { Log.w(TAG, "恢复 USB 从设备模式失败：${it.javaClass.simpleName}: ${it.message}") }
+    }
+
+    /**
+     * 开机广播中执行：HiCar 开启时把手机互联 USB 口切换为 host，确保重启后仍能识别有线连接的手机。
+     * 网络 ADB（adbd TCP 5555）已抽成高级页「后台任务 → 网络调试」手动开关，不再在这里无条件开启。
+     */
+    fun prepareBootEnvironment(context: Context) {
+        if (AdvancedPrefs.hiCarEnabled(context)) applyUsbHostMode()
+    }
+
+    private fun execShell(command: String) {
+        val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", command))
+        p.waitFor()
+    }
+
+    /** 打开内置 OpenHC（HiCar）连接界面：有线等插线 / 无线扫码连接。 */
+    fun openUi(context: Context) {
+        ensureOpenHcDefaults(context)
+        applyUsbHostMode()
+        runCatching {
+            val intent = Intent(context.applicationContext, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            context.applicationContext.startActivity(intent)
+        }.onFailure {
+            Log.w(TAG, "打开 HiCar 界面失败：${it.javaClass.simpleName}: ${it.message}")
+        }
+    }
+
+    /** 高级页打开 HiCar 开关：落盘 + 拉起保活；不自动跳转界面，由「打开 HiCar 连接界面」按钮进入。 */
+    fun enable(context: Context) {
+        AdvancedPrefs.setHiCarEnabled(context, true)
+        ensureOpenHcDefaults(context)
+        applyUsbHostMode()
+        AdvancedPrefs.saveSyncStatus(context, "HiCar 已开启")
+        runCatching { AdvancedKeepAliveService.start(context) }
+            .onFailure { Log.w(TAG, "HiCar 开启时启动保活失败：${it.javaClass.simpleName}: ${it.message}") }
+    }
+
+    /**
+     * 初始化 HiCar 默认配置：
+     * - 蓝牙地址由 OpenHC 自动读取；
+     * - 无线使用 OpenHC 自动申请的本地热点生成二维码，关闭仅数据线与无效的车机自带热点；
+     * - 手机蓝牙连上车机时自动回连（首次仍需扫码配对）。
+     */
+    fun ensureOpenHcDefaults(context: Context) {
+        runCatching {
+            val app = context.applicationContext
+            val raw = app.getSharedPreferences("openhc-wireless", Context.MODE_PRIVATE)
+            if (raw.getBoolean("cartools_automation_defaults_v2", false)) {
+                // 车机自带热点缺少名称/密码时回退到本地热点
+                val prefs = io.github.gcbond.openhc.settings.WirelessPreferences(app)
+                if (prefs.carHotspot && prefs.carHotspotSettings() == null) prefs.carHotspot = false
+                return@runCatching
+            }
+            val prefs = io.github.gcbond.openhc.settings.WirelessPreferences(app)
+            if (prefs.wiredOnly) prefs.wiredOnly = false
+            if (prefs.carHotspot && prefs.carHotspotSettings() == null) prefs.carHotspot = false
+            if (prefs.preferredConnection == io.github.gcbond.openhc.settings.WirelessPreferences.CONNECTION_WIRED) {
+                prefs.preferredConnection = io.github.gcbond.openhc.settings.WirelessPreferences.CONNECTION_AUTO
+            }
+            prefs.connectOnBluetooth = true
+            prefs.autoReconnect = true
+            raw.edit().putBoolean("cartools_automation_defaults_v2", true).commit()
+            Log.i(TAG, "已初始化 HiCar 无线默认配置：本地热点 / 自动回连 / 非仅数据线")
+        }.onFailure {
+            Log.w(TAG, "初始化 HiCar 无线默认配置失败：${it.javaClass.simpleName}: ${it.message}")
+        }
+    }
+
+    /** 高级页关闭 HiCar 开关：停掉 OpenHC 有线/无线连接与前台服务；没有别的保活需求就一起停保活。 */
+    fun disable(context: Context) {
+        AdvancedPrefs.setHiCarEnabled(context, false)
+        AdvancedPrefs.saveSyncStatus(context, "HiCar 已关闭")
+        stopRuntime(context)
+        runCatching {
+            if (!AdvancedPrefs.keepAliveNeeded(context)) AdvancedKeepAliveService.stop(context)
+        }
+    }
+
+    /** 停止 OpenHC 连接与后台服务（不修改用户开关；切换出车机模式或关闭 HiCar 共用）。 */
+    fun stopRuntime(context: Context) {
+        val app = context.applicationContext
+        runCatching {
+            (app as? OpenHcApp)?.stopRuntime()
+        }.onFailure { Log.w(TAG, "停止 HiCar 控制器失败：${it.javaClass.simpleName}: ${it.message}") }
+        runCatching {
+            app.stopService(Intent(app, ConnectionService::class.java))
+            app.stopService(Intent(app, WirelessService::class.java))
+        }.onFailure { Log.w(TAG, "停止 HiCar 服务失败：${it.javaClass.simpleName}: ${it.message}") }
+        runCatching { restoreUsbDeviceMode() }
+    }
+
+    /**
+     * 无障碍服务拿到的真实 KeyEvent（主线程）：HiCar 开着就交给 OpenHC。
+     * 返回 true 表示 OpenHC 已吃掉（转给 HiCar 手机），调用方不要再走本地媒体派发。
+     */
+    fun onKeyEvent(event: KeyEvent): Boolean {
+        if (Looper.myLooper() != Looper.getMainLooper()) return false
+        return runCatching { MediaKeys.onWindowKey(event) }.getOrDefault(false)
+    }
+
+    /** 广播通道没有 KeyEvent（只有 carplay_media_type=3/4），这里合成一对 DOWN/UP 交给 MediaKeys，结果回调在主线程。 */
+    fun forwardMediaKeyAsync(context: Context, keyCode: Int, onResult: (Boolean) -> Unit) {
+        val appContext = context.applicationContext
+        if (!isEnabled(appContext) || !isMediaKeyCode(keyCode)) {
+            onResult(false)
+            return
+        }
+        main.post {
+            if (!isEnabled(appContext)) {
+                onResult(false)
+                return@post
+            }
+            val now = SystemClock.uptimeMillis()
+            val handled = runCatching {
+                val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0)
+                val handledDown = MediaKeys.onWindowKey(down)
+                if (handledDown) {
+                    val up = KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0)
+                    MediaKeys.onWindowKey(up)
+                }
+                handledDown
+            }.getOrDefault(false)
+            if (handled) {
+                Log.i(TAG, "HiCar 接管方向盘媒体键 code=$keyCode")
+            }
+            onResult(handled)
+        }
+    }
+}
