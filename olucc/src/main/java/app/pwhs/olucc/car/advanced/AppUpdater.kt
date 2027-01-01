@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import app.pwhs.olucc.BuildConfig
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -17,8 +18,8 @@ import java.net.URL
 
 /** 版本检查 + 下载更新包 + 拉起系统安装。 */
 object AppUpdater {
-    /** 版本服务地址编译期写死，不再读取高级页/本地配置的 api_base。 */
-    const val VERSION_API_BASE_URL = "https://api.olucc.com/"
+    /** 版本服务地址编译期由渠道 flavor 写入 BuildConfig。 */
+    val VERSION_API_BASE_URL: String = BuildConfig.VERSION_API_BASE_URL
 
     data class NoticeInfo(
         val enabled: Boolean,
@@ -45,9 +46,10 @@ object AppUpdater {
         return parse(json)
     }
 
-    /** 拉取服务端下发的通知；无通知时返回 enabled=false。 */
-    fun checkNotice(): NoticeInfo {
-        val json = AdvancedApi(VERSION_API_BASE_URL).get("/api/app/notice", auth = false)
+    /** 拉取服务端下发的通知；按包名区分渠道，无通知时返回 enabled=false。 */
+    fun checkNotice(packageName: String): NoticeInfo {
+        val pkg = java.net.URLEncoder.encode(packageName, "UTF-8")
+        val json = AdvancedApi(VERSION_API_BASE_URL).get("/api/app/notice?package=$pkg", auth = false)
         return parseNotice(json)
     }
 

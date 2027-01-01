@@ -1,5 +1,4 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -37,21 +36,43 @@ android {
 
     }
 
-    // Load signing config from key.properties (CI/CD)
-    val keyPropertiesFile = rootProject.file("key.properties")
-    val useReleaseKeystore = keyPropertiesFile.exists()
-
-    if (useReleaseKeystore) {
-        val keyProperties = Properties().apply {
-            load(keyPropertiesFile.inputStream())
+    // 两个发行渠道各自固定签名；后续升级必须继续使用同一把密钥，否则无法覆盖安装。
+    signingConfigs {
+        create("publicKey") {
+            storeFile = file("D:/github/and/olucc-key-qm/universal.jks")
+            storePassword = "133205"
+            keyAlias = "universal"
+            keyPassword = "133205"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
-        signingConfigs {
-            create("release") {
-                storeFile = rootProject.file(keyProperties["storeFile"] as String)
-                storePassword = keyProperties["storePassword"] as String
-                keyAlias = keyProperties["keyAlias"] as String
-                keyPassword = keyProperties["keyPassword"] as String
-            }
+        create("platformKey") {
+            storeFile = file("D:/github/and/platform-key/platform.jks")
+            storePassword = "android"
+            keyAlias = "platform"
+            keyPassword = "android"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
+
+    flavorDimensions += "channel"
+    productFlavors {
+        create("public") {
+            dimension = "channel"
+            applicationId = "app.olucc.install.public"
+            signingConfig = signingConfigs.getByName("publicKey")
+            buildConfigField("String", "VERSION_API_BASE_URL", "\"https://api.cslan.com/\"")
+            buildConfigField("String", "CHANNEL", "\"public\"")
+        }
+        create("privateAd") {
+            dimension = "channel"
+            applicationId = "app.olucc.install.private.ad"
+            signingConfig = signingConfigs.getByName("platformKey")
+            buildConfigField("String", "VERSION_API_BASE_URL", "\"https://api.cslan.com/\"")
+            buildConfigField("String", "CHANNEL", "\"privateAd\"")
         }
     }
 
@@ -66,9 +87,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            if (useReleaseKeystore) {
-                signingConfig = signingConfigs.getByName("release")
-            }
         }
     }
     compileOptions {

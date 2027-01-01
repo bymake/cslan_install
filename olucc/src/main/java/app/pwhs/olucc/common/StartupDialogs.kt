@@ -84,7 +84,7 @@ fun StartupDialogs() {
                 runCatching { AppUpdater.checkVersion(context.packageName, currentVersionCode) }
             }
             val noticeTask = async(Dispatchers.IO) {
-                runCatching { AppUpdater.checkNotice() }
+                runCatching { AppUpdater.checkNotice(context.packageName) }
             }
             versionTask.await() to noticeTask.await()
         }

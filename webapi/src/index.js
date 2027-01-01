@@ -1,20 +1,24 @@
 /**
- * Cloudflare Worker：Olucc 在线升级 API + WebUSB ADB 安装页
+ * Cloudflare Worker：Olucc / 智途爱东 在线升级 API + WebUSB ADB 安装页
  *
  * 站点根目录直接是安装页：
  * GET /                WebUSB ADB 安装页（public/index.html）
- * GET /apps/app.json   安装页读取的应用清单，由本 Worker 按 [vars] 生成
+ * GET /apps/app.json   安装页读取的应用清单（?package=包名，默认老通用包）
  * GET /assets/*、/favicon.svg  安装页静态资源
  *
- * 原有升级接口（行为不变）：
+ * 多包名升级接口：
  * GET /api/health
- * GET /api/app/version?package=app.pwhs.universalinstaller&versionCode=2108
- * GET /api/app/notice
- * GET /api/app/download
+ * GET /api/app/version?package=<包名>&versionCode=2108
+ * GET /api/app/notice?package=<包名>
+ * GET /api/app/download?package=<包名>
  *
+ * 不带 package 参数时默认兼容老通用包 app.pwhs.universalinstaller。
  * 静态 APK 放在 public/ 下，通过 ASSETS 绑定读取。
- * 通知优先读取可选 KV 绑定 NOTICE_KV 的 current 键，否则读取 NOTICE_* 环境变量。
+ * 通知优先读取可选 KV 绑定 NOTICE_KV 的 notice:<包名> 键（老包也兼容 current 键），
+ * 否则读取 apps.js 里各包名独立的 notice 配置。
  */
+
+import { APPS, DEFAULT_PACKAGE } from "./apps.js";
 
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
@@ -27,6 +31,21 @@ function json(data, status = 200) {
     status,
     headers: JSON_HEADERS,
   });
+}
+
+function resolvePackage(url) {
+  const pkg = (url.searchParams.get("package") || DEFAULT_PACKAGE).trim();
+  return { pkg, app: APPS[pkg] || null };
+}
+
+function normalizeNotice(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  return {
+    enabled: src.enabled !== false && String(src.enabled).toLowerCase() !== "false",
+    id: String(src.id || "").trim(),
+    title: String(src.title || "").trim(),
+    content: String(src.content || src.message || "").trim(),
+  };
 }
 
 /** 从 ASSETS 读取 public/ 下的静态资源并透传。 */
@@ -101,17 +120,33 @@ async function apkAssetSize(env, url, apkFile) {
 }
 
 /** 生成安装页读取的 app.json，与 /api/app/download 共用同一份版本配置。 */
-async function installManifest(env, url) {
-  const apkFile = env.APK_FILE || "olucc_install-v1.22.14-gate32-platform.apk";
-  const size = await apkAssetSize(env, url, apkFile);
-
+async function installManifest(env, url, pkg, app) {
+  const size = await apkAssetSize(env, url, app.apkFile);
   return {
-    name: env.APP_NAME || "通用安装",
-    packageName: env.PACKAGE_NAME || "app.pwhs.universalinstaller",
-    versionName: env.VERSION_NAME || "1.22.14",
-    apk: "/api/app/download",
+    name: app.appName,
+    packageName: pkg,
+    versionName: app.versionName,
+    apk: `/api/app/download?package=${encodeURIComponent(pkg)}`,
     size,
   };
+}
+
+async function resolveNotice(env, pkg, app) {
+  let notice = normalizeNotice(app.notice);
+  if (env.NOTICE_KV) {
+    try {
+      let kvNotice = await env.NOTICE_KV.get(`notice:${pkg}`, "json");
+      if (!kvNotice && pkg === DEFAULT_PACKAGE) {
+        kvNotice = await env.NOTICE_KV.get("current", "json");
+      }
+      if (kvNotice && typeof kvNotice === "object") {
+        notice = normalizeNotice(kvNotice);
+      }
+    } catch (_) {
+      // KV 读取失败时回退到内置配置，不影响其他接口。
+    }
+  }
+  return notice;
 }
 
 export default {
@@ -131,46 +166,19 @@ export default {
       });
     }
 
-    const packageName = env.PACKAGE_NAME || "app.pwhs.universalinstaller";
-    const versionName = env.VERSION_NAME || "1.22.14";
-    const versionCode = Number.parseInt(env.VERSION_CODE || "2116", 10);
-    const apkFile = env.APK_FILE || "olucc_install-v1.22.14-gate32-platform.apk";
-    const changelog =
-      env.CHANGELOG ||
-      "1.22.14：微信键映射改为功能开发中占位（选择应用和开关不可操作）；回退上传页改动；更新联系方式与文案。";
-    const publishedAt = env.PUBLISHED_AT || "2027-01-01";
     const publicBase = (env.PUBLIC_BASE_URL || url.origin).replace(/\/+$/, "");
-
-    let notice = {
-      enabled: String(env.NOTICE_ENABLED || "false").toLowerCase() === "true",
-      id: String(env.NOTICE_ID || "").trim(),
-      title: String(env.NOTICE_TITLE || "").trim(),
-      content: String(env.NOTICE_CONTENT || "").trim(),
-    };
-    if (env.NOTICE_KV) {
-      try {
-        const kvNotice = await env.NOTICE_KV.get("current", "json");
-        if (kvNotice && typeof kvNotice === "object") {
-          notice = {
-            enabled: kvNotice.enabled !== false,
-            id: String(kvNotice.id || "").trim(),
-            title: String(kvNotice.title || "").trim(),
-            content: String(kvNotice.content || kvNotice.message || "").trim(),
-          };
-        }
-      } catch (_) {
-        // KV 读取失败时回退到环境变量配置，不影响其他接口。
-      }
-    }
+    const legacyApp = APPS[DEFAULT_PACKAGE];
 
     if (path === "/api/health") {
       return json({
         ok: true,
         service: "olucc-version-api-worker",
-        packageName,
-        versionName,
-        versionCode,
-        apkFile,
+        packageName: DEFAULT_PACKAGE,
+        appName: legacyApp.appName,
+        versionName: legacyApp.versionName,
+        versionCode: legacyApp.versionCode,
+        apkFile: legacyApp.apkFile,
+        packages: Object.keys(APPS),
         time: Math.floor(Date.now() / 1000),
       });
     }
@@ -179,8 +187,8 @@ export default {
       if (method !== "GET" && method !== "HEAD") {
         return json({ ok: false, error: "Method Not Allowed" }, 405);
       }
-      const pkg = url.searchParams.get("package") || packageName;
-      if (pkg !== packageName) {
+      const { pkg, app } = resolvePackage(url);
+      if (!app) {
         return json({ ok: false, error: `未知包名: ${pkg}` }, 404);
       }
       const rawCode = url.searchParams.get("versionCode");
@@ -188,15 +196,16 @@ export default {
 
       const payload = {
         ok: true,
-        packageName,
-        versionName,
-        versionCode,
-        downloadUrl: `${publicBase}/api/app/download`,
-        changelog,
-        publishedAt,
+        appName: app.appName,
+        packageName: pkg,
+        versionName: app.versionName,
+        versionCode: app.versionCode,
+        downloadUrl: `${publicBase}/api/app/download?package=${encodeURIComponent(pkg)}`,
+        changelog: app.changelog,
+        publishedAt: app.publishedAt,
       };
       if (clientCode !== null && Number.isFinite(clientCode)) {
-        payload.needUpdate = versionCode > clientCode;
+        payload.needUpdate = app.versionCode > clientCode;
       }
       return json(payload);
     }
@@ -205,14 +214,20 @@ export default {
       if (method !== "GET" && method !== "HEAD") {
         return json({ ok: false, error: "Method Not Allowed" }, 405);
       }
+      const { pkg, app } = resolvePackage(url);
+      if (!app) {
+        return json({ ok: false, error: `未知包名: ${pkg}` }, 404);
+      }
+      const notice = await resolveNotice(env, pkg, app);
       const active = notice.enabled && (notice.title !== "" || notice.content !== "");
       return json({
         ok: true,
+        packageName: pkg,
         enabled: active,
         id: active ? notice.id : "",
         title: active ? notice.title : "",
         content: active ? notice.content : "",
-        updatedAt: env.NOTICE_UPDATED_AT || publishedAt,
+        updatedAt: app.noticeUpdatedAt || app.publishedAt,
       });
     }
 
@@ -220,27 +235,31 @@ export default {
       if (method !== "GET" && method !== "HEAD") {
         return json({ ok: false, error: "Method Not Allowed" }, 405);
       }
+      const { pkg, app } = resolvePackage(url);
+      if (!app) {
+        return json({ ok: false, error: `未知包名: ${pkg}` }, 404);
+      }
       if (!env.ASSETS) {
         return json({ ok: false, error: "缺少 ASSETS 绑定，请检查 wrangler 配置" }, 500);
       }
-      const assetUrl = new URL(`/${apkFile}`, url.origin).toString();
+      const assetUrl = new URL(`/${app.apkFile}`, url.origin).toString();
       const assetResp = await env.ASSETS.fetch(
         new Request(assetUrl, { method: "GET" })
       );
       if (!assetResp.ok) {
-        return json({ ok: false, error: `APK 文件不存在: ${apkFile}` }, 404);
+        return json({ ok: false, error: `APK 文件不存在: ${app.apkFile}` }, 404);
       }
       const headers = new Headers();
       headers.set("Content-Type", "application/vnd.android.package-archive");
       headers.set(
         "Content-Disposition",
-        `attachment; filename="${apkFile}"`
+        `attachment; filename="${app.apkFile}"`
       );
       headers.set("Cache-Control", "no-store");
       headers.set("Access-Control-Allow-Origin", "*");
       const length =
         assetResp.headers.get("Content-Length") ||
-        (APK_SIZE_CACHE.has(apkFile) ? String(APK_SIZE_CACHE.get(apkFile)) : "");
+        (APK_SIZE_CACHE.has(app.apkFile) ? String(APK_SIZE_CACHE.get(app.apkFile)) : "");
       if (length) headers.set("Content-Length", length);
       return new Response(method === "HEAD" ? null : assetResp.body, {
         status: 200,
@@ -257,7 +276,11 @@ export default {
       if (method !== "GET" && method !== "HEAD") {
         return json({ ok: false, error: "Method Not Allowed" }, 405);
       }
-      return json(await installManifest(env, url));
+      const { pkg, app } = resolvePackage(url);
+      if (!app) {
+        return json({ ok: false, error: `未知包名: ${pkg}` }, 404);
+      }
+      return json(await installManifest(env, url, pkg, app));
     }
 
     if (path === "/favicon.svg" || path.startsWith("/assets/")) {
