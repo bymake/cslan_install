@@ -152,11 +152,11 @@ internal object LogRecorder {
         while (true) {
             val why = pump(tailOnly = restarts > 0)
             if (restarts >= MAX_RESTARTS) {
-                mark("读系统日志的 logcat 退出了（$why），已经重启 $MAX_RESTARTS 次，不再读（OpenHC 自己的日志照记）")
+                mark("读系统日志的 logcat 退出了（$why），已经重启 $MAX_RESTARTS 次，不再读（本应用自己的日志照记）")
                 return
             }
             restarts++
-            mark("读系统日志的 logcat 退出了（$why），${RESTART_DELAY_MS / 1000} 秒后重启（OpenHC 自己的日志照记）")
+            mark("读系统日志的 logcat 退出了（$why），${RESTART_DELAY_MS / 1000} 秒后重启（本应用自己的日志照记）")
             try {
                 Thread.sleep(RESTART_DELAY_MS)
             } catch (e: InterruptedException) {
@@ -202,7 +202,7 @@ internal object LogRecorder {
     /** 诊断记录自己的标记行，和自己的日志一起排队。 */
     private fun mark(text: String) = enqueueLines(listOf(markLine(text)))
 
-    private fun markLine(text: String): String = "===== ${now()} OpenHC 诊断记录：$text ====="
+    private fun markLine(text: String): String = "===== ${now()} HiCar 诊断记录：$text ====="
 
     private fun now(): String = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
 

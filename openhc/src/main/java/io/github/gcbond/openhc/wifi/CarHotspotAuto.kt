@@ -191,7 +191,7 @@ class CarHotspotAuto(
 fun AdbSwitchResult.hotspotOpenFailure(): String? = when (this) {
     AdbSwitchResult.DONE, AdbSwitchResult.READY, AdbSwitchResult.ALREADY_ON -> null
     AdbSwitchResult.ADB_OFF -> "车机的网络 ADB 没打开"
-    AdbSwitchResult.NOT_APPROVED -> "车机没有授权 OpenHC 调试"
+    AdbSwitchResult.NOT_APPROVED -> "车机没有授权 HiCar 调试"
     AdbSwitchResult.TLS_ONLY -> "车机只支持加密的无线调试"
     AdbSwitchResult.UNSUPPORTED -> "车机系统不支持"
     AdbSwitchResult.DENIED -> "车机系统不让打开"

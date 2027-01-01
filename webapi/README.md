@@ -9,8 +9,8 @@
 
 | 包名 | 说明 | 签名 | 默认 APK |
 | --- | --- | --- | --- |
-| `app.cslan.install.public` | 公签发布版（名称/图标通用安装） | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.03.apk` |
-| `app.cslan.install.private.ad` | 智途爱东平台签版 | 平台签 | `cslan_install-private-ad-v1.23.03-platform.apk` |
+| `app.cslan.install.public` | 公签发布版（名称/图标通用安装） | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.04.apk` |
+| `app.cslan.install.private.ad` | 智途爱东平台签版 | 平台签 | `cslan_install-private-ad-v1.23.04-platform.apk` |
 
 仅保留以上两个新包名渠道，旧包名接口已移除；每个渠道独立更新和接收通知。
 
@@ -37,9 +37,9 @@
 {
   "name": "智途爱东",
   "packageName": "app.cslan.install.private.ad",
-  "versionName": "1.23.03",
+  "versionName": "1.23.04",
   "apk": "/api/app/download?package=app.cslan.install.private.ad",
-  "size": 3947923
+  "size": 3947906
 }
 ```
 
