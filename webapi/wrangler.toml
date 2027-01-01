@@ -1,12 +1,12 @@
-name = "install-car-and-tv"
+name = "cslan-install"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
-workers_dev = true
+# 仅使用自定义域名，关闭 workers.dev 生产 URL 和预览 URL
+workers_dev = false
+preview_urls = false
 
-# 所有新版共用 api.cslan.com；原有 api.olucc.com 继续绑定同一 Worker，兼容老版本更新。
 routes = [
-  { pattern = "api.cslan.com", custom_domain = true },
-  { pattern = "api.olucc.com", custom_domain = true }
+  { pattern = "api.cslan.com", custom_domain = true }
 ]
 
 # public/ 下的 APK 作为静态资源随 Worker 一起部署
@@ -16,5 +16,5 @@ binding = "ASSETS"
 run_worker_first = true
 
 [vars]
-# 留空时自动使用请求域名（api.cslan.com 或 api.olucc.com）
+# 留空时自动使用请求域名 api.cslan.com
 PUBLIC_BASE_URL = ""

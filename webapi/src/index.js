@@ -3,7 +3,7 @@
  *
  * 站点根目录直接是安装页：
  * GET /                WebUSB ADB 安装页（public/index.html）
- * GET /apps/app.json   安装页读取的应用清单（?package=包名，默认老通用包）
+ * GET /apps/app.json   安装页读取的应用清单（?package=包名，默认智途爱东渠道）
  * GET /assets/*、/favicon.svg  安装页静态资源
  *
  * 多包名升级接口：
@@ -12,9 +12,9 @@
  * GET /api/app/notice?package=<包名>
  * GET /api/app/download?package=<包名>
  *
- * 不带 package 参数时默认兼容老通用包 app.pwhs.universalinstaller。
+ * 不带 package 参数时默认使用 AD 平台签渠道 app.cslan.install.private.ad。
  * 静态 APK 放在 public/ 下，通过 ASSETS 绑定读取。
- * 通知优先读取可选 KV 绑定 NOTICE_KV 的 notice:<包名> 键（老包也兼容 current 键），
+ * 通知优先读取可选 KV 绑定 NOTICE_KV 的 notice:<包名> 键，
  * 否则读取 apps.js 里各包名独立的 notice 配置。
  */
 
@@ -148,10 +148,7 @@ async function resolveNotice(env, pkg, app) {
   let notice = normalizeNotice(app.notice);
   if (env.NOTICE_KV) {
     try {
-      let kvNotice = await env.NOTICE_KV.get(`notice:${pkg}`, "json");
-      if (!kvNotice && pkg === DEFAULT_PACKAGE) {
-        kvNotice = await env.NOTICE_KV.get("current", "json");
-      }
+      const kvNotice = await env.NOTICE_KV.get(`notice:${pkg}`, "json");
       if (kvNotice && typeof kvNotice === "object") {
         notice = normalizeNotice(kvNotice);
       }

@@ -9,22 +9,19 @@
 
 | 包名 | 说明 | 签名 | 默认 APK |
 | --- | --- | --- | --- |
-| `app.pwhs.universalinstaller` | 旧通用包接口，返回新包名智途爱东 APK 用于迁移安装 | 平台签 | `cslan_install-private-ad-v1.23.03-platform.apk` |
-| `app.olucc.install.public` | 旧公签包接口，返回新公签 APK | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.03.apk` |
-| `app.olucc.install.private.ad` | 旧智途爱东包接口，返回新智途爱东 APK | 平台签 | `cslan_install-private-ad-v1.23.03-platform.apk` |
-| `app.cslan.install.public` | 新公签发布版（名称/图标通用安装） | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.03.apk` |
-| `app.cslan.install.private.ad` | 新智途爱东平台签版 | 平台签 | `cslan_install-private-ad-v1.23.03-platform.apk` |
+| `app.cslan.install.public` | 公签发布版（名称/图标通用安装） | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.03.apk` |
+| `app.cslan.install.private.ad` | 智途爱东平台签版 | 平台签 | `cslan_install-private-ad-v1.23.03-platform.apk` |
 
-旧包名接口只负责让已安装旧版下载并安装新包名 APK；新包安装后直接使用自己的新包名接口更新和接收通知。
+仅保留以上两个新包名渠道，旧包名接口已移除；每个渠道独立更新和接收通知。
 
 ## 接口
 
 - `GET /api/health`
-- `GET /api/app/version?package=<包名>&versionCode=2118&channel=<可选通道>`
+- `GET /api/app/version?package=<包名>&versionCode=2119&channel=<可选通道>`
 - `GET /api/app/notice?package=<包名>&channel=<可选通道>`
 - `GET /api/app/download?package=<包名>&channel=<可选通道>`
 
-不带 `package` 参数时默认走旧通用包 `app.pwhs.universalinstaller`，保证旧版本客户端兼容。
+不带 `package` 参数时默认使用智途爱东渠道 `app.cslan.install.private.ad`。
 
 ## 浏览器直装页面（站点根目录 `/`）
 
@@ -32,16 +29,16 @@
 | --- | --- |
 | `/` | 安装页（`public/index.html`） |
 | `/assets/*`、`/favicon.svg` | 页面静态资源 |
-| `/apps/app.json` | 动态应用清单，支持 `?package=<包名>`，默认老包名 |
+| `/apps/app.json` | 动态应用清单，支持 `?package=<包名>`，默认智途爱东渠道 |
 
 清单示例：
 
 ```json
 {
   "name": "智途爱东",
-  "packageName": "app.pwhs.universalinstaller",
+  "packageName": "app.cslan.install.private.ad",
   "versionName": "1.23.03",
-  "apk": "/api/app/download?package=app.pwhs.universalinstaller",
+  "apk": "/api/app/download?package=app.cslan.install.private.ad",
   "size": 3947923
 }
 ```
@@ -70,7 +67,7 @@ npm run test:installer
 ```
 
 直接在 `src/apps.js` 里修改对应包名的 `notice.enabled/id/title/content` 后重新部署即可。
-也可以绑定 Cloudflare KV：变量名 `NOTICE_KV`，键 `notice:<包名>` 存 JSON；老包兼容键 `current`。
+也可以绑定 Cloudflare KV：变量名 `NOTICE_KV`，键 `notice:<包名>` 存 JSON。
 
 ## 本地运行
 
@@ -94,13 +91,15 @@ npm install
 npx wrangler deploy
 ```
 
-`wrangler.toml` 同时绑定自定义域：
+`wrangler.toml` 仅绑定自定义域 `api.cslan.com`，并已关闭 `workers.dev` 生产 URL 与预览 URL：
 
-- `api.cslan.com`：新版公共域名
-- `api.olucc.com`：老版本继续使用的兼容域名
+```toml
+workers_dev = false
+preview_urls = false
+```
 
 ## 注意签名
 
 - 公签版使用 `D:\github\and\olucc-key-qm\universal.jks`，保留 `app.cslan.install.public` 的签名一致性。
 - AD 平台签版使用 `D:\github\and\platform-key\platform.jks`，保留 `app.cslan.install.private.ad` 的签名一致性。
-- 旧包 `app.pwhs.universalinstaller`、`app.olucc.install.*` 接口直接返回新包名 APK；旧应用下载后由系统安装为新应用（新包名），旧应用无需处理卸载。
+- 仅保留 `app.cslan.install.public` 与 `app.cslan.install.private.ad` 两个渠道接口。
