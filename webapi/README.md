@@ -10,8 +10,8 @@
 | 包名 | 说明 | 签名 | 默认 APK |
 | --- | --- | --- | --- |
 | `app.pwhs.universalinstaller` | 老通用版 API（对外名称：爱东智途），兼容旧设备更新 | 平台签 | `olucc_install-v1.22.14-gate32-platform.apk` |
-| `app.olucc.install.public` | 公签发布版，名称/图标保持通用安装 | 个签 `olucc-key-qm` | `olucc_install-public-v1.22.14.apk` |
-| `app.olucc.install.private.ad` | AD 渠道平台签版，名称/图标为智途爱东 | 平台签 | `olucc_install-private-ad-v1.22.14-platform.apk` |
+| `app.olucc.install.public` | 公签发布版，名称/图标保持通用安装 | 个签 `olucc-key-qm` | `olucc_install-public-v1.23.00.apk` |
+| `app.olucc.install.private.ad` | AD 渠道平台签版，名称/图标为智途爱东 | 平台签 | `olucc_install-private-ad-v1.23.00-platform.apk` |
 
 ## 接口
 
@@ -36,7 +36,7 @@
 {
   "name": "爱东智途",
   "packageName": "app.pwhs.universalinstaller",
-  "versionName": "1.22.14",
+  "versionName": "1.23.00",
   "apk": "/api/app/download?package=app.pwhs.universalinstaller",
   "size": 3854650
 }

@@ -14,20 +14,20 @@ enum class AppMode(
     TV(
         storageValue = "tv",
         displayName = "电视版",
-        tagline = "横屏 10 英尺界面",
-        description = "左侧导航 + 遥控焦点，适合电视盒子与 Android TV。",
+        tagline = "支持超大屏幕尺寸",
+        description = "适配遥控焦点，适合电视盒子与 Android TV。",
     ),
     PHONE(
         storageValue = "phone",
         displayName = "手机版",
-        tagline = "竖屏紧凑界面",
-        description = "底部导航 + 堆叠面板，适合手机与平板。",
+        tagline = "安装进电视和车机",
+        description = "支持扫一扫，适合手机与平板。",
     ),
     CAR(
         storageValue = "car",
         displayName = "车机版",
-        tagline = "紧凑界面 + 车控高级功能",
-        description = "在手机版基础上开放「高级」菜单，启用车控服务与 HiCar。",
+        tagline = "包含车机特有功能",
+        description = "开放「高级」菜单，启用车控服务与投屏。",
     );
 
     /** 竖屏紧凑布局（手机版 / 车机版共用）。 */

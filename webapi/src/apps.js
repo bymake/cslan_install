@@ -30,11 +30,11 @@ export const APPS = {
   // 渠道 1：个签发布版，名称/图标保持“通用安装”
   "app.olucc.install.public": {
     appName: "通用安装",
-    versionName: "1.22.14",
-    versionCode: 2116,
-    apkFile: "olucc_install-public-v1.22.14.apk",
+    versionName: "1.23.00",
+    versionCode: 2117,
+    apkFile: "olucc_install-public-v1.23.00.apk",
     changelog:
-      "1.22.14：新增公签发布渠道，使用独立包名、独立在线更新与独立通知。",
+      "1.23.00：升级版本号规则；优化公签发布渠道，使用独立包名、独立在线更新与独立通知。",
     publishedAt: "2027-01-01",
     noticeUpdatedAt: "2027-01-01",
     notice: {
@@ -48,11 +48,11 @@ export const APPS = {
   // 渠道 2：AD 渠道平台签版，名称/图标为“智途爱东”
   "app.olucc.install.private.ad": {
     appName: "智途爱东",
-    versionName: "1.22.14",
-    versionCode: 2116,
-    apkFile: "olucc_install-private-ad-v1.22.14-platform.apk",
+    versionName: "1.23.00",
+    versionCode: 2117,
+    apkFile: "olucc_install-private-ad-v1.23.00-platform.apk",
     changelog:
-      "1.22.14：新增智途爱东 AD 渠道，使用独立包名、独立在线更新与独立通知。",
+      "1.23.00：升级版本号规则；优化智途爱东 AD 渠道，使用独立包名、独立在线更新与独立通知。",
     publishedAt: "2027-01-01",
     noticeUpdatedAt: "2027-01-01",
     notice: {
