@@ -9,13 +9,13 @@
 
 | 包名 | 说明 | 签名 | 默认 APK |
 | --- | --- | --- | --- |
-| `app.pwhs.universalinstaller` | 旧通用包升级桥（升级为智途爱东并切到新接口） | 平台签 | `cslan_install-universal-legacy-v1.23.01-platform.apk` |
-| `app.olucc.install.public` | 旧公签包升级桥 | 个签 `olucc-key-qm` | `cslan_install-public-legacy-v1.23.01.apk` |
-| `app.olucc.install.private.ad` | 旧智途爱东包升级桥 | 平台签 | `cslan_install-private-ad-legacy-v1.23.01-platform.apk` |
-| `app.cslan.install.public` | 新公签发布版（名称/图标通用安装） | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.01.apk` |
-| `app.cslan.install.private.ad` | 新智途爱东平台签版 | 平台签 | `cslan_install-private-ad-v1.23.01-platform.apk` |
+| `app.pwhs.universalinstaller` | 旧通用包接口，返回新包名智途爱东 APK 用于迁移安装 | 平台签 | `cslan_install-private-ad-v1.23.02-platform.apk` |
+| `app.olucc.install.public` | 旧公签包接口，返回新公签 APK | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.02.apk` |
+| `app.olucc.install.private.ad` | 旧智途爱东包接口，返回新智途爱东 APK | 平台签 | `cslan_install-private-ad-v1.23.02-platform.apk` |
+| `app.cslan.install.public` | 新公签发布版（名称/图标通用安装） | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.02.apk` |
+| `app.cslan.install.private.ad` | 新智途爱东平台签版 | 平台签 | `cslan_install-private-ad-v1.23.02-platform.apk` |
 
-旧包名接口只负责让已安装客户端原地升级；升级后的 APK 改用新包名接口并携带 `channel=<xxx>Legacy` 获取后续更新与通知，对应 `variants` 中的兼容 APK。
+旧包名接口只负责让已安装旧版下载并安装新包名 APK；新包安装后直接使用自己的新包名接口更新和接收通知。
 
 ## 接口
 
@@ -40,9 +40,9 @@
 {
   "name": "智途爱东",
   "packageName": "app.pwhs.universalinstaller",
-  "versionName": "1.23.01",
+  "versionName": "1.23.02",
   "apk": "/api/app/download?package=app.pwhs.universalinstaller",
-  "size": 3947753
+  "size": 3947738
 }
 ```
 
@@ -103,4 +103,4 @@ npx wrangler deploy
 
 - 公签版使用 `D:\github\and\olucc-key-qm\universal.jks`，保留 `app.cslan.install.public` 的签名一致性。
 - AD 平台签版使用 `D:\github\and\platform-key\platform.jks`，保留 `app.cslan.install.private.ad` 的签名一致性。
-- 旧包 `app.pwhs.universalinstaller`、`app.olucc.install.*` 继续使用原平台签/个签的兼容升级 APK，保证旧设备可以原地升级；升级后客户端切到新包名 + legacy channel。
+- 旧包 `app.pwhs.universalinstaller`、`app.olucc.install.*` 接口直接返回新包名 APK；旧应用下载后由系统安装为新应用（新包名），旧应用无需处理卸载。

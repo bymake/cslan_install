@@ -31,8 +31,8 @@ android {
         applicationId = "app.pwhs.universalinstaller"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 2118
-        versionName = "1.23.01"
+        versionCode = 2119
+        versionName = "1.23.02"
 
     }
 
@@ -77,45 +77,6 @@ android {
             buildConfigField("String", "VERSION_API_PACKAGE", "\"app.cslan.install.private.ad\"")
             buildConfigField("String", "VERSION_API_CHANNEL", "\"\"")
             buildConfigField("String", "CHANNEL", "\"privateAd\"")
-        }
-        // 旧公签包名兼容升级桥：升级后 API 身份切到新包名 + publicLegacy 通道，实体包名不变。
-        create("publicLegacy") {
-            dimension = "channel"
-            applicationId = "app.olucc.install.public"
-            signingConfig = signingConfigs.getByName("publicKey")
-            buildConfigField("String", "VERSION_API_BASE_URL", "\"https://api.cslan.com/\"")
-            buildConfigField("String", "VERSION_API_PACKAGE", "\"app.cslan.install.public\"")
-            buildConfigField("String", "VERSION_API_CHANNEL", "\"publicLegacy\"")
-            buildConfigField("String", "CHANNEL", "\"publicLegacy\"")
-        }
-        // 旧智途爱东包名兼容升级桥：升级后 API 身份切到新包名 + privateAdLegacy 通道。
-        create("privateAdLegacy") {
-            dimension = "channel"
-            applicationId = "app.olucc.install.private.ad"
-            signingConfig = signingConfigs.getByName("platformKey")
-            buildConfigField("String", "VERSION_API_BASE_URL", "\"https://api.cslan.com/\"")
-            buildConfigField("String", "VERSION_API_PACKAGE", "\"app.cslan.install.private.ad\"")
-            buildConfigField("String", "VERSION_API_CHANNEL", "\"privateAdLegacy\"")
-            buildConfigField("String", "CHANNEL", "\"privateAdLegacy\"")
-        }
-        // 最老通用包兼容升级桥：原地升级为智途爱东版，随后 API 身份切到新包名 + universalLegacy 通道。
-        create("universalLegacy") {
-            dimension = "channel"
-            applicationId = "app.pwhs.universalinstaller"
-            signingConfig = signingConfigs.getByName("platformKey")
-            buildConfigField("String", "VERSION_API_BASE_URL", "\"https://api.cslan.com/\"")
-            buildConfigField("String", "VERSION_API_PACKAGE", "\"app.cslan.install.private.ad\"")
-            buildConfigField("String", "VERSION_API_CHANNEL", "\"universalLegacy\"")
-            buildConfigField("String", "CHANNEL", "\"universalLegacy\"")
-        }
-    }
-
-    sourceSets {
-        getByName("privateAdLegacy") {
-            res.srcDirs("src/privateAd/res")
-        }
-        getByName("universalLegacy") {
-            res.srcDirs("src/privateAd/res")
         }
     }
 
