@@ -1,5 +1,5 @@
 /**
- * Cloudflare Worker：Olucc / 智途爱东 在线升级 API + WebUSB ADB 安装页
+ * Cloudflare Worker：Cslan / 智途爱东 在线升级 API + WebUSB ADB 安装页
  *
  * 站点根目录直接是安装页：
  * GET /                WebUSB ADB 安装页（public/index.html）
@@ -172,7 +172,7 @@ export default {
     if (path === "/api/health") {
       return json({
         ok: true,
-        service: "olucc-version-api-worker",
+        service: "cslan-version-api-worker",
         packageName: DEFAULT_PACKAGE,
         appName: legacyApp.appName,
         versionName: legacyApp.versionName,

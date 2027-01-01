@@ -113,12 +113,12 @@ jobs:
       # the flavor difference costs installers nothing — but it does mean the release page hosts a
       # bundle containing Analytics and Crashlytics.
       - name: Build release APK & AAB
-        run: ./gradlew :app:assembleOpensourceRelease :olucc:assembleRelease :olucc:bundleRelease :wearos:assembleRelease :wearos:bundleRelease
+        run: ./gradlew :app:assembleOpensourceRelease :cslan:assembleRelease :cslan:bundleRelease :wearos:assembleRelease :wearos:bundleRelease
 
       # The flavor dimension renamed this to app-opensource-release.apk, but two downstream
       # consumers key off the old name: F-Droid's recipe pins `binary:` to app-release.apk for
       # its reproducible-build check, and IzzyOnDroid picks its APK out of the release by name
-      # (the release also carries olucc-release.apk). Rename back rather than break both.
+      # (the release also carries cslan-release.apk). Rename back rather than break both.
       - name: Restore the published artifact name
         run: |
           mv app/build/outputs/apk/opensource/release/app-opensource-release.apk \
@@ -132,8 +132,8 @@ jobs:
           path: |
             dist/app-play-release.aab
             app/build/outputs/apk/opensource/release/app-release.apk
-            olucc/build/outputs/bundle/release/olucc-release.aab
-            olucc/build/outputs/apk/release/olucc-release.apk
+            cslan/build/outputs/bundle/release/cslan-release.aab
+            cslan/build/outputs/apk/release/cslan-release.apk
             wearos/build/outputs/bundle/release/wearos-release.aab
             wearos/build/outputs/apk/release/wearos-release.apk
           retention-days: 30
@@ -148,8 +148,8 @@ jobs:
           files: |
             app/build/outputs/apk/opensource/release/app-release.apk
             dist/app-play-release.aab
-            olucc/build/outputs/apk/release/olucc-release.apk
-            olucc/build/outputs/bundle/release/olucc-release.aab
+            cslan/build/outputs/apk/release/cslan-release.apk
+            cslan/build/outputs/bundle/release/cslan-release.aab
             wearos/build/outputs/apk/release/wearos-release.apk
             wearos/build/outputs/bundle/release/wearos-release.aab
           token: ${{ secrets.GITHUB_TOKEN }}

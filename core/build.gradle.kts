@@ -38,7 +38,7 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
-    // Coroutines/Flow — api so consumers (:olucc) see the StateFlow/SharedFlow types core exposes.
+    // Coroutines/Flow — api so consumers (:cslan) see the StateFlow/SharedFlow types core exposes.
     api(libs.kotlinx.coroutines.android)
     // LAN receiver server (reused from the mobile sync feature's stack).
     implementation(libs.nanohttpd)

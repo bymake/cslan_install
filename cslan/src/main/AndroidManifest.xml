@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- App-management tool: needs full package visibility to list installed apps on API 30+. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Find automatic: scan external storage for packages -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    
+    <!-- Remove restricted permissions inherited from Ackpine library -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ENFORCE_UPDATE_OWNERSHIP" tools:node="remove" />
+    <!-- List sideloaded APKs via MediaStore (no all-files-access screen on TV). -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- 平台签名版：安装页无网络时直接重新打开车机 Wi-Fi（Android 10+ 需系统权限） -->
+    <uses-permission
+        android:name="android.permission.NETWORK_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- 方向盘媒体键后台兜底：读取音频状态（AudioManager.isMusicActive 等） -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- 车机重启/更新后自动把本应用的无障碍按键通道补回启用列表（adb pm grant 一次即可） -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <!-- 平台签名版直接获得媒体会话控制权，不依赖通知使用权是否通过系统命令授权 -->
+    <uses-permission
+        android:name="android.permission.MEDIA_CONTENT_CONTROL"
+        tools:ignore="ProtectedPermissions" />
+    <!-- 读取车机系统日志 onButtonClick: 188/189 获取方向盘键值（adb pm grant 一次） -->
+    <uses-permission android:name="android.permission.READ_LOGS" />
+    <!-- 读取 dumpsys bluetooth_manager 中的车机蓝牙地址（本车机 Settings.Secure 对普通应用不可读；adb pm grant 一次） -->
+    <uses-permission android:name="android.permission.DUMP" />
+    <!-- CarPlay 接管：原车 CarPlay 在前台时从后台拉起透明任务栈锚点 Activity（平台签名会授予） -->
+    <uses-permission
+        android:name="android.permission.START_ANY_ACTIVITY"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- 车况直读（本机这三项均为 normal 级，清单声明即授予，无需运行时申请）。
+         CAR_EXTERIOR_ENVIRONMENT -> ENV_OUTSIDE_TEMPERATURE(0x11600703) 车外温度
+         CAR_POWERTRAIN           -> ENGINE_RPM(0x11600305) 发动机转速
+         CAR_INFO                 -> 车型/年款等基础信息 -->
+    <uses-permission android:name="android.car.permission.CAR_EXTERIOR_ENVIRONMENT" />
+    <uses-permission android:name="android.car.permission.CAR_POWERTRAIN" />
+    <uses-permission android:name="android.car.permission.CAR_INFO" />
+
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="false" />
+
+    <application
+        android:name=".CarToolsApp"
+        android:allowBackup="true"
+        android:usesCleartextTraffic="true"
+        android:banner="@drawable/banner"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.UniversalInstaller">
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updatefile"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+
+        <!-- 车机高级功能的后台保活服务 + 开机自启 + 看门狗（仅车机模式启用） -->
+        <service
+            android:name=".car.advanced.AdvancedKeepAliveService"
+            android:enabled="false"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps local car controls and background status active" />
+        </service>
+        <receiver
+            android:name=".car.advanced.AdvancedBootReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".car.advanced.AdvancedWatchdogReceiver"
+            android:enabled="false"
+            android:exported="false" />
+
+        <!-- 车机方向盘媒体键：车机按下上/下一曲时发送 com.ts.cockpit.carplay.action.media，
+             由本接收器换算成 87/88 并派发给当前播放器。 -->
+        <receiver
+            android:name=".car.advanced.WheelMediaReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.ts.cockpit.carplay.action.media" />
+                <action android:name="com.ts.cockpit.carplay.action.media.fast" />
+                <action android:name="com.ts.cockpit.carplay.action.sirikey" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 方向盘媒体键主通道：无障碍按键过滤。
+             车机只把它自己的应用接在方向盘按键上，第三方播放器收不到 KeyEvent，
+             广播也只在 CarPlay 场景发送；通过无障碍在系统层拦截并派发。
+             需用户在设置→无障碍手动开启一次（无 root 无法自动授权）。 -->
+        <service
+            android:name=".car.advanced.WheelKeyAccessibilityService"
+            android:enabled="true"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/wheel_keys" />
+        </service>
+
+        <!-- 方向盘媒体键后台播放通道：通知使用权监听（只用于获取
+             MediaSessionManager.getActiveSessions 授权，不读取通知内容）。
+             汽水音乐 / 抖音在后台播放时无障碍竖滑无法落到其窗口，
+             通过活动媒体会话的 MediaController 直接 skipToNext/skipToPrevious。 -->
+        <service
+            android:name=".car.advanced.CarToolsNotificationListener"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- singleTop so "Open with" on an already-running app delivers to onNewIntent
+             instead of stacking a second copy of the whole TV UI. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Issue #94: without these the app never appears in "Open with" on TV, so a
+                 sideloaded package could only arrive over the network receiver. Mirrors the
+                 phone filters — matches broadly and validates the extension in code. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:pathPattern=".*" />
+
+                <data android:mimeType="application/vnd.android.package-archive" />
+                <data android:mimeType="application/vnd.apkm" />
+                <data android:mimeType="application/xapk-package-archive" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="application/vnd.android.package-archive" />
+                <data android:mimeType="application/vnd.apkm" />
+                <data android:mimeType="application/xapk-package-archive" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- 手机版“扫一扫”扫码页：仅用于读取设备接收器的安装二维码。 -->
+        <activity
+            android:name=".phone.PhoneScannerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="false"
+            android:screenOrientation="sensorPortrait"
+            android:stateNotNeeded="true"
+            android:theme="@style/Theme.UniversalInstaller.Scanner"
+            android:windowSoftInputMode="stateAlwaysHidden" />
+
+        <!-- CarPlay 接管：透明、不抢焦点、不拦触摸的任务栈锚点，仅车机模式启用。 -->
+        <activity
+            android:name=".car.advanced.CarPlayAnchorActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.pwhs.cslan.carplay.anchor"
+            android:theme="@style/Theme.UniversalInstaller.CarPlayAnchor" />
+    </application>
+
+</manifest>

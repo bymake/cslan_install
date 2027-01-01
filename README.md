@@ -14,7 +14,7 @@
 1. **通用安装器**：在车机、电视盒子、手机、平板上安装和管理各种格式的安卓包。
 2. **车机高级模块**：方向盘媒体键派发、车机快捷按键转发、座舱与座椅加热联动、自启动、后台保活与内置 HiCar（OpenHC）等本地设备操作。
 
-车机与手机共用**紧凑竖屏 UI**，电视使用 **10 英尺横屏 UI**；三种模式共用同一套 `:olucc` 源码、UI 组件与业务逻辑，由用户显式选择运行模式，不按分辨率或旋转自动切换。
+车机与手机共用**紧凑竖屏 UI**，电视使用 **10 英尺横屏 UI**；三种模式共用同一套 `:cslan` 源码、UI 组件与业务逻辑，由用户显式选择运行模式，不按分辨率或旋转自动切换。
 
 ---
 
@@ -59,7 +59,7 @@
 ### 版本检查与更新
 
 - App 在本机读取自身 `versionName` / `versionCode`，读取失败时回退到编译期生成的 `BuildConfig` 版本号
-- 三种模式（TV / PHONE / CAR）的设置页「关于」都会向编译期写死的版本服务 `https://api.olucc.com/api/app/version?package=<包名>&versionCode=<版本号>` 检查；有新版本时显示更新按钮，下载 APK 后调起系统安装器（不再读取高级页 `api_base` 配置）
+- 三种模式（TV / PHONE / CAR）的设置页「关于」都会向编译期固定的版本服务 `https://api.cslan.com/api/app/version?package=<包名>&versionCode=<版本号>` 检查；有新版本时显示更新按钮，下载 APK 后调起系统安装器（不再读取高级页 `api_base` 配置）
 - 版本服务不可达时静默跳过，不影响其他功能
 
 ### 局域网互传
@@ -89,10 +89,10 @@
 
 | 目录 / 模块 | 类型 | 说明 |
 | --- | --- | --- |
-| `:olucc` | application | 单 APK 三模式应用：TV / PHONE / CAR（显式模式选择，含高级页），主构建产物 |
+| `:cslan` | application | 单 APK 三模式应用：TV / PHONE / CAR（显式模式选择，含高级页），主构建产物 |
 | `:core` | library | 与 UI 无关的安装 / 管理引擎 |
 | `:openhc` | library | 内置 HiCar 接收端（仅 CAR 模式初始化） |
-| `:olucc-baselineprofile` | library | Baseline Profile 生成，随 `:olucc` 打包 |
+| `:cslan-baselineprofile` | library | Baseline Profile 生成，随 `:cslan` 打包 |
 | `:app` / `:updater` / `:wearos` | application / library | 仓库保留的独立模块源码，不随主 APK 打包 |
 | `webapi/` | Python 3 服务 | 可选版本 / 兼容接口服务（不在 Gradle 构建内） |
 
@@ -104,13 +104,13 @@
 
 ```bash
 # 单 APK 三模式主产物
-./gradlew :olucc:assembleRelease
+./gradlew :cslan:assembleRelease
 
 # 调试包
-./gradlew :olucc:assembleDebug
+./gradlew :cslan:assembleDebug
 ```
 
-Windows 下把 `./gradlew` 换成 `.\gradlew.bat`。产物在 `olucc/build/outputs/apk/release/`，签名配置读根目录 `key.properties`（不入库），没有配置时输出未签名包。
+Windows 下把 `./gradlew` 换成 `.\gradlew.bat`。产物在 `cslan/build/outputs/apk/release/`，签名配置读根目录 `key.properties`（不入库），没有配置时输出未签名包。
 
 ---
 
@@ -135,11 +135,11 @@ python server.py --config config.json
 
 ## 版本与发布
 
-当前版本 **1.20.0**（versionCode `2100`）。
+当前版本 **1.23.00**（versionCode `2117`）。
 
-- App 版本号写在 `olucc/build.gradle.kts`，同时用于生成 `BuildConfig` 兜底版本号
-- 版本检查地址固定在 `AppUpdater.VERSION_API_BASE_URL`（`https://api.olucc.com/`），编译期写死；发布新包时同步生产版本服务的 `app_version`
-- 单 APK 交付：`./gradlew :olucc:assembleRelease`，产物命名为 `olucc_install-v1.20.0.apk`
+- App 版本号写在 `cslan/build.gradle.kts`，同时用于生成 `BuildConfig` 兜底版本号
+- 版本检查地址由 `BuildConfig.VERSION_API_BASE_URL` 注入（`https://api.cslan.com/`）；发布新包时同步部署 `webapi` 的 `src/apps.js`
+- 双渠道交付：公签版 `cslan_install-public-v<版本>.apk`（`app.cslan.install.public`）、智途爱东平台签版 `cslan_install-private-ad-v<版本>-platform.apk`（`app.cslan.install.private.ad`）；老兼容包 `app.pwhs.universalinstaller` 保留旧接口
 - 默认分支为 `main`；历史改动记录见 [MODIFICATIONS.md](MODIFICATIONS.md)
 
 ---
@@ -147,21 +147,21 @@ python server.py --config config.json
 ## 目录速查
 
 ```
-olucc/                单 APK 三模式应用（主产物，包名 app.pwhs.olucc）
-  src/main/java/app/pwhs/olucc/
+cslan/                单 APK 三模式应用（主产物，包名 app.pwhs.cslan）
+  src/main/java/app/pwhs/cslan/
     CarToolsApp.kt     进程入口：按运行模式初始化/回收车机运行时
-    MainActivity.kt    单 Activity，按模式承载 OluccApp
-    OluccApp.kt        顶层应用壳：模式切换与密度缩放，分发 TV/紧凑壳
+    MainActivity.kt    单 Activity，按模式承载 CslanApp
+    CslanApp.kt        顶层应用壳：模式切换与密度缩放，分发 TV/紧凑壳
     UiUtils.kt         通用 UI 工具
     common/            三模式共用：模式、安装、接收、设置、遥测、通用组件与紧凑壳
     tv/                电视版专属：横屏壳 TvShell、TV 管理页
     phone/             手机版专属：发送到设备（扫码、局域网发现、APK 上传）
     car/               车机版专属：高级页与 advanced/ 车控功能
-  src/main/java/app/pwhs/olucc/common/presentation/mode/  首次启动与设置页模式选择
-  src/main/java/app/pwhs/olucc/common/presentation/settings/  设置与安装选项
+  src/main/java/app/pwhs/cslan/common/presentation/mode/  首次启动与设置页模式选择
+  src/main/java/app/pwhs/cslan/common/presentation/settings/  设置与安装选项
 openhc/              内置 HiCar/OpenHC 模块（CAR 模式延迟初始化）
 core/                安装 / 管理引擎
-olucc-baselineprofile/  Baseline Profile 生成（命名空间 app.pwhs.olucc.baselineprofile）
+cslan-baselineprofile/  Baseline Profile 生成（命名空间 app.pwhs.cslan.baselineprofile）
 app/ updater/ wearos/ 独立模块源码
 webapi/              可选版本 / 兼容接口服务（Python）
 ```

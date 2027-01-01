@@ -1,4 +1,4 @@
-# Olucc / 智途爱东 在线升级 API（Cloudflare Workers）
+# Cslan / 智途爱东 在线升级 API（Cloudflare Workers）
 
 多包名共用的车机 App 在线升级接口，以及一个浏览器直接安装 APK 的 WebUSB 页面
 （同一个 Worker、同一套域名 `api.cslan.com`）。
@@ -9,9 +9,9 @@
 
 | 包名 | 说明 | 签名 | 默认 APK |
 | --- | --- | --- | --- |
-| `app.pwhs.universalinstaller` | 老通用版 API（对外名称：爱东智途），兼容旧设备更新 | 平台签 | `olucc_install-v1.22.14-gate32-platform.apk` |
-| `app.olucc.install.public` | 公签发布版，名称/图标保持通用安装 | 个签 `olucc-key-qm` | `olucc_install-public-v1.23.00.apk` |
-| `app.olucc.install.private.ad` | AD 渠道平台签版，名称/图标为智途爱东 | 平台签 | `olucc_install-private-ad-v1.23.00-platform.apk` |
+| `app.pwhs.universalinstaller` | 老通用版 API（对外名称：爱东智途），兼容旧设备更新 | 平台签 | `cslan_install-v1.22.14-gate32-platform.apk` |
+| `app.cslan.install.public` | 公签发布版，名称/图标保持通用安装 | 个签 `olucc-key-qm` | `cslan_install-public-v1.23.00.apk` |
+| `app.cslan.install.private.ad` | AD 渠道平台签版，名称/图标为智途爱东 | 平台签 | `cslan_install-private-ad-v1.23.00-platform.apk` |
 
 ## 接口
 
@@ -56,7 +56,7 @@ npm run test:installer
 ```json
 {
   "ok": true,
-  "packageName": "app.olucc.install.private.ad",
+  "packageName": "app.cslan.install.private.ad",
   "enabled": false,
   "id": "",
   "title": "",
@@ -78,9 +78,9 @@ npm run dev
 验证：
 
 ```bash
-curl "http://127.0.0.1:8787/api/app/version?package=app.olucc.install.public&versionCode=2115"
-curl "http://127.0.0.1:8787/api/app/notice?package=app.olucc.install.public"
-curl -I "http://127.0.0.1:8787/api/app/download?package=app.olucc.install.public"
+curl "http://127.0.0.1:8787/api/app/version?package=app.cslan.install.public&versionCode=2115"
+curl "http://127.0.0.1:8787/api/app/notice?package=app.cslan.install.public"
+curl -I "http://127.0.0.1:8787/api/app/download?package=app.cslan.install.public"
 ```
 
 ## 部署
@@ -97,6 +97,6 @@ npx wrangler deploy
 
 ## 注意签名
 
-- 公签版使用 `D:\github\and\olucc-key-qm\universal.jks`，保留 `app.olucc.install.public` 的签名一致性。
-- AD 平台签版使用 `D:\github\and\platform-key\platform.jks`，保留 `app.olucc.install.private.ad` 的签名一致性。
+- 公签版使用 `D:\github\and\olucc-key-qm\universal.jks`，保留 `app.cslan.install.public` 的签名一致性。
+- AD 平台签版使用 `D:\github\and\platform-key\platform.jks`，保留 `app.cslan.install.private.ad` 的签名一致性。
 - 老包 `app.pwhs.universalinstaller` 继续使用原有平台签 APK，避免旧设备无法升级。

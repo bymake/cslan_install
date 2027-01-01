@@ -10,7 +10,7 @@
 .DS_Store
 /build
 # Any module's build dir — /build alone only covered the root, so a new module
-# (olucc-baselineprofile) leaked its outputs into git status.
+# (cslan-baselineprofile) leaked its outputs into git status.
 **/build/
 /captures
 .externalNativeBuild
