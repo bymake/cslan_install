@@ -7,11 +7,11 @@
  */
 export const DEFAULT_PACKAGE = "app.cslan.install.private.ad";
 
-const DISABLED_NOTICE = {
-  enabled: false,
-  id: "",
-  title: "",
-  content: "",
+const TEST_NOTICE = {
+  enabled: true,
+  id: "test-20270102-01",
+  title: "测试通知",
+  content: "这是一条测试通知内容",
 };
 
 export const APPS = {
@@ -24,7 +24,7 @@ export const APPS = {
     changelog: "1.23.11：适配公告接口 /n，修复启动通知拉取。",
     publishedAt: "2027-01-02",
     noticeUpdatedAt: "2027-01-02",
-    notice: DISABLED_NOTICE,
+    notice: TEST_NOTICE,
   },
 
   // AD 平台签渠道（智途+）。
@@ -36,6 +36,6 @@ export const APPS = {
     changelog: "1.23.11：适配公告接口 /n，修复启动通知拉取。",
     publishedAt: "2027-01-02",
     noticeUpdatedAt: "2027-01-02",
-    notice: DISABLED_NOTICE,
+    notice: TEST_NOTICE,
   },
 };
