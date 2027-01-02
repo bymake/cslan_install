@@ -586,6 +586,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                 modifier = Modifier.weight(1f),
                             )
                             TouchSwitch(
+                                modifier = Modifier.padding(end = 10.dp),
                                 checked = customForwardEnabled && mappingSwitchEnabled,
                                 enabled = mappingSwitchEnabled,
                                 onCheckedChange = { on ->
@@ -628,6 +629,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                 modifier = Modifier.weight(1f),
                             )
                             TouchSwitch(
+                                modifier = Modifier.padding(end = 10.dp),
                                 checked = false,
                                 enabled = false,
                                 onCheckedChange = {},
@@ -741,6 +743,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                     modifier = Modifier.weight(1f),
                                 )
                                 TouchSwitch(
+                                    modifier = Modifier.padding(end = 10.dp),
                                     checked = rule.enabled,
                                     onCheckedChange = { on ->
                                         autoStartRules = autoStartRules.toMutableList().also {
@@ -876,6 +879,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                     modifier = Modifier.weight(1f),
                                 )
                                 TouchSwitch(
+                                    modifier = Modifier.padding(end = 10.dp),
                                     checked = hiCarEnabled,
                                     onCheckedChange = { on ->
                                         hiCarEnabled = on
@@ -1281,7 +1285,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
-        TouchSwitch(checked = checked, onCheckedChange = onChange, compact = true)
+        TouchSwitch(checked = checked, onCheckedChange = onChange, compact = true, modifier = Modifier.padding(end = 10.dp))
     }
 }
 
@@ -1309,7 +1313,7 @@ private fun StatusSwitchRow(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            TouchSwitch(checked = checked, onCheckedChange = onChange, enabled = enabled, compact = true)
+            TouchSwitch(checked = checked, onCheckedChange = onChange, enabled = enabled, compact = true, modifier = Modifier.padding(end = 10.dp))
         }
         Text(
             statusOverride ?: "当前状态：${if (checked) "已开启" else "已关闭"}$extra",
@@ -1333,16 +1337,10 @@ private fun SeatHeatBlock(
     onEnabledChange: (Boolean) -> Unit,
     onLevelChange: (Int) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-            .padding(vertical = 5.dp),
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            // 右侧不留内边距，让座椅加热开关与其它卡片开关保持同一垂直对齐线。
-            modifier = Modifier.fillMaxWidth().padding(start = 10.dp),
+            // 与自启动行使用相同的外边距，滑动开关统一靠右并额外缩进 10dp。
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -1361,6 +1359,7 @@ private fun SeatHeatBlock(
                 )
             }
             TouchSwitch(
+                modifier = Modifier.padding(end = 10.dp),
                 checked = enabled,
                 onCheckedChange = onEnabledChange,
                 compact = true,
@@ -1368,8 +1367,9 @@ private fun SeatHeatBlock(
         }
         Spacer(Modifier.height(6.dp))
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            // 挡位按键左右边距、按键间距均与自启动行保持一致。
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
