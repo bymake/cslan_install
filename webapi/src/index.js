@@ -8,7 +8,8 @@
  *
  * 多包名升级接口：
  * GET /api/health
- * GET /api/app/version?package=<包名>&versionCode=2108
+ * GET /v?package=<包名>&versionCode=2108
+ * GET /api/app/version?package=<包名>&versionCode=2108（旧客户端兼容别名）
  * GET /api/app/notice?package=<包名>
  * GET /api/app/download?package=<包名>
  *
@@ -193,7 +194,7 @@ export default {
       });
     }
 
-    if (path === "/api/app/version") {
+    if (path === "/v" || path === "/api/app/version") {
       if (method !== "GET" && method !== "HEAD") {
         return json({ ok: false, error: "Method Not Allowed" }, 405);
       }

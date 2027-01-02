@@ -100,7 +100,7 @@ class AdvancedApi(val baseUrl: String, private val token: String? = null) {
     companion object {
         fun versionPath(packageName: String, versionCode: Long): String {
             val pkg = URLEncoder.encode(packageName, "UTF-8")
-            return "/api/app/version?package=$pkg&versionCode=$versionCode"
+            return "/v?package=$pkg&versionCode=$versionCode"
         }
     }
 }
