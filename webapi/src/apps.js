@@ -18,10 +18,10 @@ export const APPS = {
   // 公签渠道。
   "app.cslan.install.public": {
     appName: "通用安装",
-    versionName: "1.23.05",
-    versionCode: 2122,
-    apkFile: "cslan_install-public-v1.23.05.apk",
-    changelog: "1.23.05：优化高级功能交互与自启动布局。",
+    versionName: "1.23.06",
+    versionCode: 2123,
+    apkFile: "cslan_install-public-v1.23.06.apk",
+    changelog: "1.23.06：统一高级页面滑动开关垂直对齐。",
     publishedAt: "2027-01-02",
     noticeUpdatedAt: "2027-01-02",
     notice: DISABLED_NOTICE,
@@ -30,10 +30,10 @@ export const APPS = {
   // AD 平台签渠道（智途爱东）。
   "app.cslan.install.private.ad": {
     appName: "智途爱东",
-    versionName: "1.23.05",
-    versionCode: 2122,
-    apkFile: "cslan_install-private-ad-v1.23.05-platform.apk",
-    changelog: "1.23.05：优化高级功能交互与自启动布局。",
+    versionName: "1.23.06",
+    versionCode: 2123,
+    apkFile: "cslan_install-private-ad-v1.23.06-platform.apk",
+    changelog: "1.23.06：统一高级页面滑动开关垂直对齐。",
     publishedAt: "2027-01-02",
     noticeUpdatedAt: "2027-01-02",
     notice: DISABLED_NOTICE,

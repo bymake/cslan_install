@@ -1338,10 +1338,11 @@ private fun SeatHeatBlock(
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(vertical = 5.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            // 右侧不留内边距，让座椅加热开关与其它卡片开关保持同一垂直对齐线。
+            modifier = Modifier.fillMaxWidth().padding(start = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -1367,7 +1368,7 @@ private fun SeatHeatBlock(
         }
         Spacer(Modifier.height(6.dp))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
