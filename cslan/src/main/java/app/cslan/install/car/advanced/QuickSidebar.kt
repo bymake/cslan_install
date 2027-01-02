@@ -431,7 +431,8 @@ object QuickSidebar {
                     if (!opened && !moved) {
                         val centerY = strip.height / 2f
                         if (abs(event.y - centerY) <= dp(app, 34) && event.x <= dp(app, 26)) {
-                            main.post { showPanel(app, fromSwipe = false) }
+                            // 点击毛玻璃箭头与侧边滑动唤出完全一致，不再使用单独的点击展开动画
+                            main.post { showPanel(app, fromSwipe = true) }
                         }
                     }
                     true
