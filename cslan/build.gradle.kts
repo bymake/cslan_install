@@ -36,7 +36,7 @@ android {
     // 两个发行渠道各自固定签名；后续升级必须继续使用同一把密钥，否则无法覆盖安装。
     signingConfigs {
         create("publicKey") {
-            storeFile = file("D:/github/and/cslan-key-qm/universal.jks")
+            storeFile = file("D:/github/and/key/cslan-install/cslan-key-qm/universal.jks")
             storePassword = "133205"
             keyAlias = "universal"
             keyPassword = "133205"
@@ -45,7 +45,7 @@ android {
             enableV3Signing = true
         }
         create("platformKey") {
-            storeFile = file("D:/github/and/platform-key/platform.jks")
+            storeFile = file("D:/github/and/key/cslan-install/platform-key/platform.jks")
             storePassword = "android"
             keyAlias = "platform"
             keyPassword = "android"
