@@ -586,7 +586,6 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                 modifier = Modifier.weight(1f),
                             )
                             TouchSwitch(
-                                modifier = Modifier.padding(end = 10.dp),
                                 checked = customForwardEnabled && mappingSwitchEnabled,
                                 enabled = mappingSwitchEnabled,
                                 onCheckedChange = { on ->
@@ -629,7 +628,6 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                 modifier = Modifier.weight(1f),
                             )
                             TouchSwitch(
-                                modifier = Modifier.padding(end = 10.dp),
                                 checked = false,
                                 enabled = false,
                                 onCheckedChange = {},
@@ -743,7 +741,6 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                     modifier = Modifier.weight(1f),
                                 )
                                 TouchSwitch(
-                                    modifier = Modifier.padding(end = 10.dp),
                                     checked = rule.enabled,
                                     onCheckedChange = { on ->
                                         autoStartRules = autoStartRules.toMutableList().also {
@@ -879,7 +876,6 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                     modifier = Modifier.weight(1f),
                                 )
                                 TouchSwitch(
-                                    modifier = Modifier.padding(end = 10.dp),
                                     checked = hiCarEnabled,
                                     onCheckedChange = { on ->
                                         hiCarEnabled = on
@@ -1285,7 +1281,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
-        TouchSwitch(checked = checked, onCheckedChange = onChange, compact = true, modifier = Modifier.padding(end = 10.dp))
+        TouchSwitch(checked = checked, onCheckedChange = onChange, compact = true)
     }
 }
 
@@ -1313,7 +1309,7 @@ private fun StatusSwitchRow(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            TouchSwitch(checked = checked, onCheckedChange = onChange, enabled = enabled, compact = true, modifier = Modifier.padding(end = 10.dp))
+            TouchSwitch(checked = checked, onCheckedChange = onChange, enabled = enabled, compact = true)
         }
         Text(
             statusOverride ?: "当前状态：${if (checked) "已开启" else "已关闭"}$extra",
@@ -1359,7 +1355,6 @@ private fun SeatHeatBlock(
                 )
             }
             TouchSwitch(
-                modifier = Modifier.padding(end = 10.dp),
                 checked = enabled,
                 onCheckedChange = onEnabledChange,
                 compact = true,

@@ -18,10 +18,10 @@ export const APPS = {
   // 公签渠道。
   "app.cslan.install.public": {
     appName: "通用安装",
-    versionName: "1.23.07",
-    versionCode: 2124,
-    apkFile: "cslan_install-public-v1.23.07.apk",
-    changelog: "1.23.07：调整高级页面开关与座椅加热按钮边距。",
+    versionName: "1.23.08",
+    versionCode: 2125,
+    apkFile: "cslan_install-public-v1.23.08.apk",
+    changelog: "1.23.08：撤回滑动开关向左缩进，恢复原位置。",
     publishedAt: "2027-01-02",
     noticeUpdatedAt: "2027-01-02",
     notice: DISABLED_NOTICE,
@@ -30,10 +30,10 @@ export const APPS = {
   // AD 平台签渠道（智途爱东）。
   "app.cslan.install.private.ad": {
     appName: "智途爱东",
-    versionName: "1.23.07",
-    versionCode: 2124,
-    apkFile: "cslan_install-private-ad-v1.23.07-platform.apk",
-    changelog: "1.23.07：调整高级页面开关与座椅加热按钮边距。",
+    versionName: "1.23.08",
+    versionCode: 2125,
+    apkFile: "cslan_install-private-ad-v1.23.08-platform.apk",
+    changelog: "1.23.08：撤回滑动开关向左缩进，恢复原位置。",
     publishedAt: "2027-01-02",
     noticeUpdatedAt: "2027-01-02",
     notice: DISABLED_NOTICE,

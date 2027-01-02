@@ -28,8 +28,8 @@ android {
         applicationId = "app.cslan.install.public"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 2124
-        versionName = "1.23.07"
+        versionCode = 2125
+        versionName = "1.23.08"
 
     }
 
