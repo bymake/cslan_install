@@ -1,12 +1,18 @@
 package app.cslan.install.car.advanced
 
 import android.accessibilityservice.AccessibilityService
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -32,11 +38,14 @@ import kotlin.math.abs
 
 /**
  * 车机高级页「04 系统 - 快捷操作」：
- * - 收起时只在屏幕左侧显示贴边毛玻璃小箭头（仅外侧圆角、箭头居中）；
- *   左侧整条边缘透明热区，任意位置向右滑动或点击小箭头唤出。
- * - 展开时面板从左侧滑入，点击空白处收回，面板向左滑出后箭头淡入滑出。
- * - 面板只显示图标：默认仅「多任务」，可长按删除；底部固定空图标加号，点击选择应用/多任务新增。
- * - 列表持久化到 AdvancedPrefs 同一份 SharedPreferences 中。
+ * 是本应用内置的悬浮功能（由 AdvancedKeepAliveService 管理），不是独立 App。
+ *
+ * 收起态：紧贴屏幕左侧的毛玻璃小箭头（内侧直角、外侧圆角，图标严格居中）；
+ * 左侧整条边缘透明热区，任意位置向右滑动或点击小箭头唤出。
+ * 滑动唤出：面板缓慢从左画出，从未模糊到清晰渐变。
+ * 点击箭头：先从箭头原尺寸/原位置等宽等高画出同高度横条，再上下展开成完整面板。
+ * 展开后只显示图标：默认仅「多任务」，可长按删除；底部固定空图标加号，点击选择应用/多任务新增。
+ * 点击面板外空白处收回，面板向左滑出后左侧小箭头重新滑入。
  */
 object QuickSidebar {
     private const val TAG = "CarTools"
@@ -44,6 +53,7 @@ object QuickSidebar {
     private const val KEY_ITEMS = "quick_sidebar_items"
     private const val ACTION_RECENTS = "recents"
     private const val APP_LIMIT = 80
+    private const val EDGE_OVERDRAW_DP = 2
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -56,8 +66,11 @@ object QuickSidebar {
     private var arrowAnimator: ValueAnimator? = null
 
     private var panelView: View? = null
+    private var panelOuter: FrameLayout? = null
+    private var panelContentView: View? = null
     private var panelParams: WindowManager.LayoutParams? = null
     private var panelAnimator: ValueAnimator? = null
+    private var panelStage2Animator: ValueAnimator? = null
     private var scrimView: View? = null
 
     private var pickerView: View? = null
@@ -74,6 +87,11 @@ object QuickSidebar {
         val className: String,
         val label: String,
         val icon: Drawable,
+    )
+
+    private data class PanelViews(
+        val outer: FrameLayout,
+        val content: ScrollView,
     )
 
     private data class SidebarEntry(
@@ -161,6 +179,8 @@ object QuickSidebar {
         pickerView = null
         pickerCardView = null
         panelView = null
+        panelOuter = null
+        panelContentView = null
         panelParams = null
         scrimView = null
         touchStripView = null
@@ -170,6 +190,8 @@ object QuickSidebar {
         arrowAnimator = null
         panelAnimator?.cancel()
         panelAnimator = null
+        panelStage2Animator?.cancel()
+        panelStage2Animator = null
         oldPanel?.animate()?.cancel()
         oldScrim?.animate()?.cancel()
         oldPicker?.animate()?.cancel()
@@ -198,6 +220,8 @@ object QuickSidebar {
         gravity: Int,
         blurRadiusDp: Int = 0,
         touchable: Boolean = true,
+        flushToEdge: Boolean = false,
+        blurFlag: Boolean = false,
     ): WindowManager.LayoutParams {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -207,11 +231,12 @@ object QuickSidebar {
         }
         var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         if (!touchable) {
             flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         }
-        if (blurRadiusDp > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if ((blurRadiusDp > 0 || blurFlag) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
         }
         val params = WindowManager.LayoutParams(
@@ -224,6 +249,20 @@ object QuickSidebar {
             this.gravity = gravity
             x = 0
             y = 0
+        }
+        // 贴左边缘：禁止系统 inset / cutout 给悬浮窗留白，并额外向左压 2dp，保证视觉上零间隔
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                params.fitInsetsTypes = 0
+                params.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                params.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        if (flushToEdge) {
+            params.x = -dp(ctx, EDGE_OVERDRAW_DP)
         }
         if (blurRadiusDp > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching { params.blurBehindRadius = dp(ctx, blurRadiusDp) }
@@ -244,9 +283,15 @@ object QuickSidebar {
 
         val arrowWidth = dp(app, 22)
         val arrowHeight = dp(app, 62)
+        val flushX = -dp(app, EDGE_OVERDRAW_DP)
 
         val arrow = FrameLayout(app).apply {
-            background = edgeGlassBackground(app)
+            background = edgeGlassBackground(
+                app,
+                radiusDp = 12f,
+                color = Color.argb(166, 28, 32, 40),
+                strokeColor = Color.argb(70, 255, 255, 255),
+            )
             elevation = dp(app, 4).toFloat()
             alpha = if (animateIn) 0f else 1f
             contentDescription = "展开快捷操作"
@@ -267,8 +312,9 @@ object QuickSidebar {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL,
             blurRadiusDp = 20,
             touchable = false,
+            flushToEdge = true,
         ).apply {
-            x = if (animateIn) -arrowWidth else 0
+            x = if (animateIn) flushX - arrowWidth else flushX
         }
 
         val strip = FrameLayout(app).apply {
@@ -296,7 +342,7 @@ object QuickSidebar {
                     }
                     if (!opened && event.rawX - downRawX > swipeThreshold) {
                         opened = true
-                        main.post { showPanel(app) }
+                        main.post { showPanel(app, fromSwipe = true) }
                     }
                     true
                 }
@@ -304,7 +350,7 @@ object QuickSidebar {
                     if (!opened && !moved) {
                         val centerY = strip.height / 2f
                         if (abs(event.y - centerY) <= dp(app, 34) && event.x <= dp(app, 26)) {
-                            main.post { showPanel(app) }
+                            main.post { showPanel(app, fromSwipe = false) }
                         }
                     }
                     true
@@ -317,6 +363,7 @@ object QuickSidebar {
             width = dp(app, 24),
             height = WindowManager.LayoutParams.MATCH_PARENT,
             gravity = Gravity.START or Gravity.TOP,
+            flushToEdge = true,
         )
 
         runCatching {
@@ -341,7 +388,8 @@ object QuickSidebar {
         strip: View,
     ) {
         val wm = windowManager ?: return
-        val startX = -params.width
+        val flushX = -dp(app, EDGE_OVERDRAW_DP)
+        val startX = flushX - params.width
         arrowAnimator?.cancel()
         val anim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 260L
@@ -349,7 +397,7 @@ object QuickSidebar {
             addUpdateListener { va ->
                 if (arrowView !== arrow) return@addUpdateListener
                 val f = va.animatedValue as Float
-                params.x = (startX * (1f - f)).toInt()
+                params.x = (startX + (flushX - startX) * f).toInt()
                 arrow.alpha = f.coerceAtMost(1f)
                 strip.alpha = (f * 0.99f).coerceAtMost(1f)
                 runCatching { wm.updateViewLayout(arrow, params) }
@@ -359,9 +407,9 @@ object QuickSidebar {
         arrowAnimator = anim
     }
 
-    // ---- 展开态：空白遮罩 + 滑入图标面板 ----
+    // ---- 展开态：空白遮罩 + 面板动画 ----
 
-    private fun showPanel(app: Context) {
+    private fun showPanel(app: Context, fromSwipe: Boolean = false) {
         val wm = windowManager ?: return
         if (panelOpen || panelClosing || pickerView != null || !isEnabled(app) || !Settings.canDrawOverlays(app)) return
 
@@ -392,11 +440,11 @@ object QuickSidebar {
                 return
             }
         scrimView = scrim
-        scrim.animate().alpha(1f).setDuration(230L).start()
+        scrim.animate().alpha(1f).setDuration(if (fromSwipe) 360L else 240L).start()
         panelOpen = true
         panelClosing = false
-        addPanelWindow(app, animateIn = true)
-        Log.i(TAG, "快捷操作面板已展开")
+        addPanelWindow(app, animateIn = true, fromSwipe = fromSwipe)
+        Log.i(TAG, if (fromSwipe) "快捷操作面板滑动展开" else "快捷操作面板点击展开")
     }
 
     private fun cancelArrowAndRemove() {
@@ -407,68 +455,228 @@ object QuickSidebar {
         arrowParams = null
     }
 
-    private fun addPanelWindow(app: Context, animateIn: Boolean) {
-        val wm = windowManager ?: return
+    private fun finalPanelHeight(app: Context): Int {
         val entryCount = readEntries(app).size
         val screenHeight = app.resources.displayMetrics.heightPixels
         val maxHeight = (screenHeight * 0.78f).toInt().coerceAtLeast(dp(app, 72))
         val desired = dp(app, 16) + (entryCount + 1) * dp(app, 56)
-        val panelHeight = desired.coerceAtMost(maxHeight)
+        return desired.coerceAtMost(maxHeight)
+    }
+
+    private fun addPanelWindow(app: Context, animateIn: Boolean, fromSwipe: Boolean) {
+        val wm = windowManager ?: return
+        val panelHeight = finalPanelHeight(app)
         val panelWidth = dp(app, 68)
-        val panel = buildPanel(app).apply {
-            alpha = if (animateIn) 0f else 1f
+        val flushX = -dp(app, EDGE_OVERDRAW_DP)
+        val views = buildPanel(app)
+        val outer = views.outer
+        val content = views.content
+
+        // 窗口本身始终是最终完整尺寸，动画只改内部 outer 视图，避免 WindowManager 改高度时重心漂移
+        val root = FrameLayout(app).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            clipChildren = false
         }
+        val startWidth = if (animateIn && !fromSwipe) dp(app, 22) else panelWidth
+        val startHeight = if (animateIn && !fromSwipe) dp(app, 62) else panelHeight
+        outer.layoutParams = FrameLayout.LayoutParams(
+            startWidth,
+            startHeight,
+            Gravity.START or Gravity.CENTER_VERTICAL,
+        )
+        root.addView(outer)
+        if (animateIn) {
+            content.alpha = 0f
+            if (fromSwipe) {
+                outer.translationX = -panelWidth.toFloat()
+            } else {
+                applyContentBlur(content, dp(app, 18).toFloat())
+            }
+        }
+
         val lp = overlayParams(
             ctx = app,
             width = panelWidth,
             height = panelHeight,
             gravity = Gravity.START or Gravity.CENTER_VERTICAL,
-            blurRadiusDp = 24,
+            blurRadiusDp = if (animateIn) 0 else 24,
+            flushToEdge = false,
+            blurFlag = true,
         ).apply {
-            x = if (animateIn) -panelWidth else 0
+            x = flushX
         }
         runCatching {
-            wm.addView(panel, lp)
-            panelView = panel
+            wm.addView(root, lp)
+            panelView = root
+            panelOuter = outer
+            panelContentView = content
             panelParams = lp
-            if (animateIn) animatePanelIn(panel, lp)
+            if (animateIn) {
+                if (fromSwipe) {
+                    // 先同步布局一次并生成低清模糊快照，保证 Android 9 也能看到「模糊→清晰」
+                    root.measure(
+                        View.MeasureSpec.makeMeasureSpec(panelWidth, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(panelHeight, View.MeasureSpec.EXACTLY),
+                    )
+                    root.layout(0, 0, panelWidth, panelHeight)
+                    content.alpha = 1f
+                    val blurOverlay = buildBlurOverlay(app, outer, panelWidth, panelHeight)
+                    if (blurOverlay != null) {
+                        outer.addView(
+                            blurOverlay,
+                            FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                            ),
+                        )
+                    }
+                    content.alpha = 0f
+                    animateSwipeOpen(root, outer, content, blurOverlay, lp, panelWidth)
+                } else {
+                    animateTapMorphOpen(app, root, outer, content, lp, panelWidth, panelHeight)
+                }
+            }
         }.onFailure {
             Log.w(TAG, "添加快捷操作面板失败：${it.javaClass.simpleName}: ${it.message}")
             if (panelOpen && panelView == null) closePanel(app)
         }
     }
 
-    private fun animatePanelIn(panel: View, lp: WindowManager.LayoutParams) {
+    /** 滑动唤出：缓慢从左画出，模糊快照渐隐、清晰内容渐显，同时背景模糊逐渐加深。 */
+    private fun animateSwipeOpen(
+        root: View,
+        outer: FrameLayout,
+        content: View,
+        blurOverlay: View?,
+        lp: WindowManager.LayoutParams,
+        panelWidth: Int,
+    ) {
         val wm = windowManager ?: return
-        val startX = -lp.width
         panelAnimator?.cancel()
+        val startX = -panelWidth.toFloat()
         val anim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 300L
-            interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+            duration = 480L
+            interpolator = PathInterpolator(0.25f, 0.1f, 0.25f, 1f)
             addUpdateListener { va ->
-                if (panelView !== panel) return@addUpdateListener
+                if (panelView !== root) return@addUpdateListener
                 val f = va.animatedValue as Float
-                lp.x = (startX * (1f - f)).toInt()
-                panel.alpha = f.coerceAtMost(1f)
-                runCatching { wm.updateViewLayout(panel, lp) }
+                outer.translationX = startX * (1f - f)
+                blurOverlay?.alpha = (1f - f).coerceIn(0f, 1f)
+                content.alpha = (0.08f + 0.92f * f).coerceIn(0f, 1f)
+                setBlurBehind(wm, root, lp, 24f * f)
             }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (panelView !== root) return
+                    outer.translationX = 0f
+                    blurOverlay?.let { view ->
+                        view.visibility = View.GONE
+                        outer.removeView(view)
+                    }
+                    content.alpha = 1f
+                    applyContentBlur(content, 0f)
+                    setBlurBehind(wm, root, lp, 24f)
+                }
+            })
             start()
         }
         panelAnimator = anim
     }
 
-    private fun refreshPanel(app: Context) {
-        if (!panelOpen || panelClosing) return
-        cancelPanelAnimator()
-        removeOverlayView(panelView)
-        panelView = null
-        panelParams = null
-        addPanelWindow(app, animateIn = false)
+    /** 点击箭头：先画出与毛玻璃箭头同高度的横条，再上下对称展开成完整面板。 */
+    private fun animateTapMorphOpen(
+        app: Context,
+        root: View,
+        outer: FrameLayout,
+        content: View,
+        lp: WindowManager.LayoutParams,
+        finalWidth: Int,
+        finalHeight: Int,
+    ) {
+        val wm = windowManager ?: return
+        val startWidth = dp(app, 22)
+        val startHeight = dp(app, 62)
+        val blurStart = dp(app, 18).toFloat()
+        val outerLp = outer.layoutParams as FrameLayout.LayoutParams
+        panelAnimator?.cancel()
+        panelStage2Animator?.cancel()
+
+        fun applyOuterSize(width: Int, height: Int) {
+            outerLp.width = width
+            outerLp.height = height
+            outerLp.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            outer.layoutParams = outerLp
+        }
+
+        fun runStage2() {
+            val stage2 = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 440L
+                interpolator = PathInterpolator(0.25f, 0.1f, 0.25f, 1f)
+                addUpdateListener { va ->
+                    if (panelView !== root) return@addUpdateListener
+                    val f = va.animatedValue as Float
+                    applyOuterSize(
+                        finalWidth,
+                        (startHeight + (finalHeight - startHeight) * f).toInt(),
+                    )
+                    content.alpha = f.coerceAtMost(1f)
+                    applyContentBlur(content, blurStart * (1f - f))
+                    setBlurBehind(wm, root, lp, 24f * f)
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (panelView !== root) return
+                        applyOuterSize(finalWidth, finalHeight)
+                        content.alpha = 1f
+                        applyContentBlur(content, 0f)
+                        setBlurBehind(wm, root, lp, 24f)
+                    }
+                })
+                start()
+            }
+            panelStage2Animator = stage2
+        }
+
+        // 阶段 1：保持箭头高度，先横向画出与毛玻璃箭头等高的横条
+        val stage1 = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 190L
+            interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+            addUpdateListener { va ->
+                if (panelView !== root) return@addUpdateListener
+                val f = va.animatedValue as Float
+                applyOuterSize(
+                    (startWidth + (finalWidth - startWidth) * f).toInt(),
+                    startHeight,
+                )
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (panelView !== root) return
+                    applyOuterSize(finalWidth, startHeight)
+                    runStage2()
+                }
+            })
+            start()
+        }
+        panelAnimator = stage1
     }
 
-    private fun cancelPanelAnimator() {
+    private fun refreshPanel(app: Context) {
+        if (!panelOpen || panelClosing) return
+        cancelPanelAnimators()
+        removeOverlayView(panelView)
+        panelView = null
+        panelOuter = null
+        panelContentView = null
+        panelParams = null
+        addPanelWindow(app, animateIn = false, fromSwipe = false)
+    }
+
+    private fun cancelPanelAnimators() {
         panelAnimator?.cancel()
         panelAnimator = null
+        panelStage2Animator?.cancel()
+        panelStage2Animator = null
         panelView?.animate()?.cancel()
     }
 
@@ -480,33 +688,31 @@ object QuickSidebar {
         }
         closePicker(app, immediate = true)
         panelClosing = true
-        cancelPanelAnimator()
+        cancelPanelAnimators()
         val panel = panelView ?: run {
             panelClosing = false
             onClosed?.invoke()
             return
         }
-        val lp = panelParams
-        val wm = windowManager
-        scrimView?.animate()?.alpha(0f)?.setDuration(170L)?.start()
-        if (lp == null || wm == null) {
-            finishClosePanel(app, panel, onClosed)
-            return
-        }
-        val startX = lp.x
-        val endX = -lp.width
+        val outer = panelOuter
+        val content = panelContentView
+        val panelWidth = dp(app, 68)
+        scrimView?.animate()?.alpha(0f)?.setDuration(180L)?.start()
+        val startTx = outer?.translationX ?: 0f
+        val endTx = -panelWidth.toFloat()
+        val blurEnd = dp(app, 10).toFloat()
         val anim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 210L
+            duration = 230L
             interpolator = PathInterpolator(0.4f, 0f, 0.8f, 0.55f)
             addUpdateListener { va ->
                 if (panelView !== panel) return@addUpdateListener
                 val f = va.animatedValue as Float
-                lp.x = (startX + (endX - startX) * f).toInt()
+                outer?.translationX = startTx + (endTx - startTx) * f
                 panel.alpha = 1f - f
-                runCatching { wm.updateViewLayout(panel, lp) }
+                content?.let { applyContentBlur(it, blurEnd * f) }
             }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
                     if (panelView !== panel) return
                     finishClosePanel(app, panel, onClosed)
                 }
@@ -520,11 +726,14 @@ object QuickSidebar {
         removeOverlayView(panel)
         removeOverlayView(scrimView)
         if (panelView === panel) panelView = null
+        panelOuter = null
+        panelContentView = null
         panelParams = null
         scrimView = null
         panelOpen = false
         panelClosing = false
         panelAnimator = null
+        panelStage2Animator = null
         if (isEnabled(app) && Settings.canDrawOverlays(app) && pickerView == null) {
             showHandle(app, animateIn = true)
         }
@@ -532,13 +741,21 @@ object QuickSidebar {
         onClosed?.invoke()
     }
 
-    private fun buildPanel(app: Context): View {
+    private fun buildPanel(app: Context): PanelViews {
+        val outer = FrameLayout(app).apply {
+            background = edgeGlassBackground(
+                app,
+                radiusDp = 12f,
+                color = Color.argb(176, 24, 28, 36),
+                strokeColor = Color.argb(64, 255, 255, 255),
+            )
+            clipToOutline = true
+            elevation = dp(app, 6).toFloat()
+        }
         val scroll = ScrollView(app).apply {
             isVerticalScrollBarEnabled = false
             isFillViewport = true
-            background = glassBackground(app, Color.argb(176, 24, 28, 36), 18f, Color.argb(64, 255, 255, 255))
-            clipToOutline = true
-            elevation = dp(app, 6).toFloat()
+            setBackgroundColor(Color.TRANSPARENT)
         }
         val column = LinearLayout(app).apply {
             orientation = LinearLayout.VERTICAL
@@ -552,6 +769,13 @@ object QuickSidebar {
                 FrameLayout.LayoutParams.WRAP_CONTENT,
             ),
         )
+        outer.addView(
+            scroll,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
 
         readEntries(app).forEach { entry ->
             column.addView(buildIconView(app, entry))
@@ -561,7 +785,7 @@ object QuickSidebar {
                 setOnClickListener { showPicker(app) }
             },
         )
-        return scroll
+        return PanelViews(outer, scroll)
     }
 
     private fun buildIconView(app: Context, entry: SidebarEntry): ImageView {
@@ -913,6 +1137,99 @@ object QuickSidebar {
         }
     }
 
+    private fun applyContentBlur(view: View, radiusPx: Float) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        runCatching {
+            if (radiusPx <= 0.15f) {
+                view.setRenderEffect(null)
+            } else {
+                view.setRenderEffect(
+                    RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP),
+                )
+            }
+        }
+    }
+
+    /** Android 12+ 跨窗口背景模糊强度渐变；低版本自动跳过。 */
+    private fun setBlurBehind(
+        wm: WindowManager,
+        root: View,
+        lp: WindowManager.LayoutParams,
+        radiusDp: Float,
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val ctx = appContext ?: return
+        runCatching {
+            lp.blurBehindRadius = (radiusDp * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(0)
+            wm.updateViewLayout(root, lp)
+        }
+    }
+
+    /** 生成面板低清模糊快照，用于所有 Android 版本上实现「模糊→清晰」渐变。 */
+    private fun buildBlurOverlay(app: Context, outer: View, width: Int, height: Int): ImageView? {
+        val blurred = runCatching { createBlurredSnapshot(outer, width, height) }.getOrNull() ?: return null
+        return ImageView(app).apply {
+            setImageBitmap(blurred)
+            scaleType = ImageView.ScaleType.FIT_XY
+            isClickable = false
+            isFocusable = false
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+        }
+    }
+
+    private fun createBlurredSnapshot(view: View, width: Int, height: Int): Bitmap? {
+        if (width <= 0 || height <= 0) return null
+        val full = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(full)
+        view.draw(canvas)
+        val sw = (width / 14).coerceAtLeast(3)
+        val sh = (height / 14).coerceAtLeast(3)
+        val small = Bitmap.createScaledBitmap(full, sw, sh, true)
+        full.recycle()
+        boxBlur(small)
+        val blurred = Bitmap.createScaledBitmap(small, width, height, true)
+        small.recycle()
+        return blurred
+    }
+
+    private fun boxBlur(bitmap: Bitmap) {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w < 3 || h < 3) return
+        val src = IntArray(w * h)
+        val dst = IntArray(w * h)
+        bitmap.getPixels(src, 0, w, 0, 0, w, h)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                var a = 0
+                var r = 0
+                var g = 0
+                var b = 0
+                var n = 0
+                for (dy in -1..1) {
+                    val yy = (y + dy).coerceIn(0, h - 1)
+                    for (dx in -1..1) {
+                        val xx = (x + dx).coerceIn(0, w - 1)
+                        val p = src[yy * w + xx]
+                        a += (p ushr 24) and 0xff
+                        r += (p ushr 16) and 0xff
+                        g += (p ushr 8) and 0xff
+                        b += p and 0xff
+                        n++
+                    }
+                }
+                dst[y * w + x] = ((a / n) shl 24) or
+                    ((r / n) shl 16) or
+                    ((g / n) shl 8) or
+                    (b / n)
+            }
+        }
+        bitmap.setPixels(dst, 0, w, 0, 0, w, h)
+    }
+
     private fun dp(ctx: Context, value: Int): Int =
         (value * ctx.resources.displayMetrics.density + 0.5f).toInt()
 
@@ -939,14 +1256,19 @@ object QuickSidebar {
         strokeColor: Int,
     ): GradientDrawable = rounded(ctx, color, radiusDp, strokeColor, 1f)
 
-    /** 贴边小箭头：内侧（屏幕左缘）直角，外侧（右边）圆角。 */
-    private fun edgeGlassBackground(ctx: Context): GradientDrawable {
-        val r = 12f * ctx.resources.displayMetrics.density
+    /** 贴边悬浮件：内侧（屏幕左缘）直角，外侧（右边）圆角。 */
+    private fun edgeGlassBackground(
+        ctx: Context,
+        radiusDp: Float,
+        color: Int,
+        strokeColor: Int,
+    ): GradientDrawable {
+        val r = radiusDp * ctx.resources.displayMetrics.density
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            setColor(Color.argb(166, 28, 32, 40))
+            setColor(color)
             cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
-            setStroke(dp(ctx, 1), Color.argb(70, 255, 255, 255))
+            setStroke(dp(ctx, 1), strokeColor)
         }
     }
 }
