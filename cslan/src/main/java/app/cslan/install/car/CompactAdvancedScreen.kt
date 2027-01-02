@@ -915,7 +915,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                 if (!AdvancedPrefs.keepAliveNeeded(context)) {
                                     AdvancedKeepAliveService.stop(context)
                                 }
-                                message = "快捷操作已关闭"
+                                message = "快捷操作已彻底关闭"
                             }
                         }
                         Spacer(Modifier.height(5.dp))
