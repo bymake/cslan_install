@@ -574,7 +574,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            InlineButton("选择应用", { pickerMode = "custom" }, enabled = !busy)
+                            AdvChip("选择应用", selected = false, enabled = !busy, onClick = { pickerMode = "custom" })
                             Text(
                                 "当前：${customAppLabel.ifBlank { "未选择" }}",
                                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
@@ -617,7 +617,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            InlineButton("选择应用", {}, enabled = false)
+                            AdvChip("选择应用", selected = false, enabled = false, onClick = {})
                             Text(
                                 "当前：功能开发中",
                                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
@@ -635,13 +635,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                             )
                         }
                     }
-                    Spacer(Modifier.height(7.dp))
-                    AdvButton("保存方向盘配置", {
-                        runAction("保存方向盘配置") {
-                            persistWheel()
-                            "方向盘配置已保存（本地）"
-                        }
-                    }, enabled = !busy, compact = true, modifier = Modifier.fillMaxWidth())
+
                 }
             }
 
@@ -693,7 +687,21 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
             }
                 item { SectionTitle(code = "03", title = "自启动") }
                 item {
-                    SectionCard("自启动应用") {
+                    SectionCard(
+                        "自启动应用",
+                        trailing = {
+                            AdvChip(
+                                "添加",
+                                selected = true,
+                                enabled = !busy,
+                                onClick = {
+                                    autoStartRules = autoStartRules + AdvancedPrefs.AutoStartRule("", "", true)
+                                    persistAutoStart()
+                                    message = "已添加自启动项，请点击选择应用"
+                                },
+                            )
+                        },
+                    ) {
                         autoStartRules.forEachIndexed { idx, rule ->
                             if (idx > 0) Spacer(Modifier.height(5.dp))
                             Row(
@@ -701,15 +709,26 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                AdvButton(
+                                AdvChip(
+                                    "删除",
+                                    selected = false,
+                                    enabled = !busy,
+                                    onClick = {
+                                        val removed = rule
+                                        autoStartRules = autoStartRules.toMutableList().also { it.removeAt(idx) }
+                                        persistAutoStart()
+                                        val name = removed.label.ifBlank { removed.packageName.ifBlank { "未选择应用" } }
+                                        message = "已删除自启动项：$name"
+                                    },
+                                )
+                                AdvChip(
                                     "选择应用",
-                                    {
+                                    selected = false,
+                                    enabled = !busy,
+                                    onClick = {
                                         autoPickerIndex = idx
                                         pickerMode = "autostart"
                                     },
-                                    enabled = !busy,
-                                    compact = true,
-                                    primary = false,
                                 )
                                 Text(
                                     rule.label.ifBlank { rule.packageName.ifBlank { "未选择" } },
@@ -733,34 +752,8 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                     },
                                     compact = true,
                                 )
-                                AdvButton(
-                                    "删除",
-                                    {
-                                        val removed = rule
-                                        autoStartRules = autoStartRules.toMutableList().also { it.removeAt(idx) }
-                                        persistAutoStart()
-                                        val name = removed.label.ifBlank { removed.packageName.ifBlank { "未选择应用" } }
-                                        message = "已删除自启动项：$name"
-                                    },
-                                    enabled = !busy,
-                                    compact = true,
-                                    primary = false,
-                                )
                             }
                         }
-                        if (autoStartRules.isNotEmpty()) Spacer(Modifier.height(6.dp))
-                        AdvButton(
-                            "添加",
-                            {
-                                autoStartRules = autoStartRules + AdvancedPrefs.AutoStartRule("", "", true)
-                                persistAutoStart()
-                                message = "已添加自启动项，请点击选择应用"
-                            },
-                            enabled = !busy,
-                            compact = true,
-                            primary = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                     }
                 }
                 item { SectionTitle(code = "04", title = "系统") }
@@ -906,13 +899,14 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                 )
                                 if (hiCarEnabled) {
                                     Spacer(Modifier.width(8.dp))
-                                    InlineButton(
+                                    AdvChip(
                                         "打开 HiCar 连接界面",
-                                        {
+                                        selected = false,
+                                        enabled = !busy,
+                                        onClick = {
                                             app.cslan.install.car.advanced.HiCarBridge.openUi(context)
                                             message = "已打开 HiCar 连接界面"
                                         },
-                                        enabled = !busy,
                                     )
                                 }
                             }
@@ -1236,7 +1230,11 @@ private fun SectionTitle(code: String, title: String, caption: String = "") {
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
+private fun SectionCard(
+    title: String,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1260,6 +1258,10 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (trailing != null) {
+                Spacer(Modifier.weight(1f))
+                trailing()
+            }
         }
         Spacer(Modifier.height(7.dp))
         content()
@@ -1463,28 +1465,6 @@ private fun CompactField(
 }
 
 
-/** 行内迷你按钮：用于映射行的“选择应用”，字号和高度与旁边 11sp 文案一致。 */
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun InlineButton(text: String, onClick: () -> Unit, enabled: Boolean = true) {
-    AppleButtonSurface(
-        onClick = onClick,
-        enabled = enabled,
-        primary = false,
-        modifier = Modifier.heightIn(min = 18.dp),
-        shape = RoundedCornerShape(6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, lineHeight = 13.sp),
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-        )
-    }
-}
 
 /** 高级页专用小号按钮：复用全局 Apple 按钮表面，仅保留紧凑尺寸与字号，配色沿用主题。 */
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -1536,9 +1516,11 @@ private fun AdvChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     AppleButtonSurface(
         onClick = onClick,
+        enabled = enabled,
         primary = selected,
         modifier = modifier.heightIn(min = 22.dp),
         shape = RoundedCornerShape(8.dp),

@@ -19,6 +19,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import app.cslan.install.MainActivity
 import app.cslan.install.R
+import app.cslan.install.car.AdvancedGate
 import app.cslan.install.common.mode.AppMode
 import app.cslan.install.common.mode.AppModeStore
 
@@ -35,6 +36,10 @@ class AdvancedKeepAliveService : Service() {
 
     private val tick = object : Runnable {
         override fun run() {
+            if (AdvancedGate.expireIfNeeded(this@AdvancedKeepAliveService)) {
+                stopSelf()
+                return
+            }
             if (!AdvancedPrefs.keepAliveNeeded(this@AdvancedKeepAliveService)) {
                 stopSelf()
                 return
@@ -79,6 +84,7 @@ class AdvancedKeepAliveService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        runCatching { AdvancedGate.expireIfNeeded(this@AdvancedKeepAliveService) }
         if (AppModeStore.saved(this) != AppMode.CAR || !AdvancedPrefs.keepAliveNeeded(this)) {
             NetworkDebug.stopProxy()
             ensureWheelMediaKeys() // 走"接管已关闭"分支：注销按键接收器

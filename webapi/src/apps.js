@@ -18,24 +18,24 @@ export const APPS = {
   // 公签渠道。
   "app.cslan.install.public": {
     appName: "通用安装",
-    versionName: "1.23.04",
-    versionCode: 2121,
-    apkFile: "cslan_install-public-v1.23.04.apk",
-    changelog: "1.23.04：HiCar 连接提示与设备名称统一显示为 HiCar。",
-    publishedAt: "2027-01-01",
-    noticeUpdatedAt: "2027-01-01",
+    versionName: "1.23.05",
+    versionCode: 2122,
+    apkFile: "cslan_install-public-v1.23.05.apk",
+    changelog: "1.23.05：优化高级功能交互与自启动布局。",
+    publishedAt: "2027-01-02",
+    noticeUpdatedAt: "2027-01-02",
     notice: DISABLED_NOTICE,
   },
 
   // AD 平台签渠道（智途爱东）。
   "app.cslan.install.private.ad": {
     appName: "智途爱东",
-    versionName: "1.23.04",
-    versionCode: 2121,
-    apkFile: "cslan_install-private-ad-v1.23.04-platform.apk",
-    changelog: "1.23.04：HiCar 连接提示与设备名称统一显示为 HiCar。",
-    publishedAt: "2027-01-01",
-    noticeUpdatedAt: "2027-01-01",
+    versionName: "1.23.05",
+    versionCode: 2122,
+    apkFile: "cslan_install-private-ad-v1.23.05-platform.apk",
+    changelog: "1.23.05：优化高级功能交互与自启动布局。",
+    publishedAt: "2027-01-02",
+    noticeUpdatedAt: "2027-01-02",
     notice: DISABLED_NOTICE,
   },
 };

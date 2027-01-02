@@ -1,4 +1,5 @@
 package app.cslan.install.car.advanced
+import app.cslan.install.car.AdvancedGate
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
@@ -105,6 +106,7 @@ class WheelKeyAccessibilityService : AccessibilityService() {
 
     private fun handleKey(event: KeyEvent): Boolean {
         if (AppModeStore.saved(this) != AppMode.CAR) return false
+        if (AdvancedGate.expireIfNeeded(this)) return false
         if (!AdvancedPrefs.takeoverSupportEnabled(this)) return false
         val code = event.keyCode
         // 记录所有按键事件，便于排查键值

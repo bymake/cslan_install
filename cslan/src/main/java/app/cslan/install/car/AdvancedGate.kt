@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import app.cslan.install.car.advanced.AdvancedFeatureSwitches
 import app.cslan.install.common.ui.components.AppleButtonSurface
 import app.cslan.install.common.ui.components.CompactPageHeader
 import kotlinx.coroutines.delay
@@ -73,13 +74,23 @@ object AdvancedGate {
     private fun prefs(context: Context) = context.applicationContext
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun isUnlocked(context: Context): Boolean {
-        val until = prefs(context).getLong(KEY_UNLOCK_UNTIL, 0L)
-        if (until <= System.currentTimeMillis()) {
-            if (until > 0L) prefs(context).edit().remove(KEY_UNLOCK_UNTIL).apply()
-            return false
+    /** 到期时清除解锁记录并自动关闭所有高级功能开关；返回本次是否刚检测到到期。 */
+    fun expireIfNeeded(context: Context): Boolean {
+        val store = prefs(context)
+        val until = store.getLong(KEY_UNLOCK_UNTIL, 0L)
+        if (until > System.currentTimeMillis()) return false
+        if (until > 0L) {
+            store.edit().remove(KEY_UNLOCK_UNTIL).apply()
+            android.util.Log.i("CarTools", "高级功能验证码已到期，自动关闭全部高级开关")
+            AdvancedFeatureSwitches.disableAll(context)
+            return true
         }
-        return true
+        return false
+    }
+
+    fun isUnlocked(context: Context): Boolean {
+        if (expireIfNeeded(context)) return false
+        return prefs(context).getLong(KEY_UNLOCK_UNTIL, 0L) > System.currentTimeMillis()
     }
 
     fun unlock(context: Context, expireAtMillis: Long) {

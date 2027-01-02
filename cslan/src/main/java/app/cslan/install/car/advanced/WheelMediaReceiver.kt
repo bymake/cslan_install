@@ -1,4 +1,5 @@
 package app.cslan.install.car.advanced
+import app.cslan.install.car.AdvancedGate
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -29,6 +30,7 @@ class WheelMediaReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         if (AppModeStore.saved(context) != AppMode.CAR) return
+        if (AdvancedGate.expireIfNeeded(context)) return
         // 软件开关必须真正控制行为：接管支持、接管媒体键、无障碍按键通道任一未开启都不处理，
         // 避免手动授权通知监听后即使开关关闭仍继续拦截方向盘按键。
         val supportOn = AdvancedPrefs.takeoverSupportEnabled(context)

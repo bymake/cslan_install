@@ -239,15 +239,15 @@ object WheelCustomApp {
         val app = context.applicationContext
         if (!AdvancedPrefs.takeoverSupportEnabled(app)) {
             Log.i(TAG, "189 未开启接管支持，不执行映射 source=$source")
-            return "189 请先开启接管支持"
+            return "星号键 请先开启接管支持"
         }
         if (!AdvancedPrefs.mediaTakeover(app)) {
             Log.i(TAG, "189 未开启接管媒体键，不执行映射 source=$source")
-            return "189 请先开启接管媒体键"
+            return "星号键 请先开启接管媒体键"
         }
         if (!AdvancedPrefs.customForwardEnabled(app)) {
             Log.i(TAG, "189 星号键未开启映射，忽略 source=$source")
-            return "189 未开启星号键映射"
+            return "星号键 未开启映射"
         }
         val pkg = selectedPackage(app)
         if (pkg.isBlank()) {
@@ -256,12 +256,12 @@ object WheelCustomApp {
         }
         val now = SystemClock.elapsedRealtime()
         synchronized(lock) {
-            if (now - lastTriggerAt < KEY_DEBOUNCE_MS) return "189 按键已忽略（去抖）"
+            if (now - lastTriggerAt < KEY_DEBOUNCE_MS) return "星号键 按键已忽略（去抖）"
             lastTriggerAt = now
         }
         val label = labelForPackage(app, pkg)
         val ok = launchPackage(app, pkg)
-        val msg = if (ok) "189 打开 $label（$pkg）" else "189 打开失败：$label（$pkg）"
+        val msg = if (ok) "星号键 打开 $label" else "星号键 打开失败：$label"
         Log.i(TAG, "$msg source=$source")
         return msg
     }

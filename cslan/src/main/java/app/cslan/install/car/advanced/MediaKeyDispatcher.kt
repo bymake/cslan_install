@@ -155,7 +155,7 @@ object MediaKeyDispatcher {
             audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
             true
         }.onFailure { Log.w(TAG, "系统媒体键派发失败：${it.message}") }.getOrDefault(false)
-        return if (ok) "系统媒体键（手动测试）" else "系统媒体键派发失败"
+        return if (ok) "系统媒体键" else "系统媒体键派发失败"
     }
 
     /**
@@ -216,7 +216,8 @@ object MediaKeyDispatcher {
             val swc = neteaseSwcIntent(type) ?: return DispatchResult(false, "未知媒体类型 $type")
             runCatching { context.sendBroadcast(swc) }
                 .onFailure { Log.w(TAG, "网易云 SWC 广播失败：${it.message}") }
-            return DispatchResult(true, "网易云 IoT SWC 广播")
+            val neteaseLabel = appLabel(context, PKG_NETEASE_IOT).ifBlank { "网易云" }
+            return DispatchResult(true, "$neteaseLabel IoT SWC 广播")
         }
 
         val top = topPackage(context)
@@ -279,7 +280,7 @@ object MediaKeyDispatcher {
         return stateRank * 100 + priority
     }
 
-    private fun skipWithController(controller: MediaController, type: Int, from: String): String? {
+    private fun skipWithController(context: Context, controller: MediaController, type: Int, from: String): String? {
         val pkg = controller.packageName ?: return null
         val controls = controller.transportControls
         val next = type == MEDIA_TYPE_NEXT
@@ -288,7 +289,9 @@ object MediaKeyDispatcher {
             true
         }.getOrDefault(false)
         Log.i(TAG, "session skip($from) pkg=$pkg next=$next ok=$ok")
-        return if (ok) "$pkg 直连媒体会话" else null
+        if (!ok) return null
+        val label = appLabel(context, pkg)
+        return if (label.isNotBlank()) "$label 已发送" else "已发送"
     }
 
     /** 直连白名单应用的活动 MediaSession 切歌；不拉起前台、不注入系统按键。 */
@@ -299,10 +302,15 @@ object MediaKeyDispatcher {
             .filter { c -> c.packageName in MEDIA_SESSION_WHITELIST_SET && sessionAllowed(c, top) }
             .sortedBy { c -> sessionRank(c) }
         for (c in candidates) {
-            skipWithController(c, type, "whitelist")?.let { return it }
+            skipWithController(context, c, type, "whitelist")?.let { return it }
         }
         return null
     }
+
+    private fun appLabel(context: Context, packageName: String): String = runCatching {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString().trim()
+    }.getOrDefault("")
 
     private fun installed(context: Context, packageName: String): Boolean = runCatching {
         context.packageManager.getPackageInfo(packageName, 0)

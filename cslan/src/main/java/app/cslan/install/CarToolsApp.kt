@@ -2,6 +2,7 @@ package app.cslan.install
 
 import android.content.Intent
 import android.util.Log
+import app.cslan.install.car.AdvancedGate
 import app.cslan.install.car.advanced.AdvancedKeepAliveService
 import app.cslan.install.car.advanced.AdvancedPrefs
 import app.cslan.install.car.advanced.CabinLogWatcher
@@ -42,6 +43,8 @@ class CarToolsApp : io.github.gcbond.openhc.OpenHcApp() {
     private fun startCarRuntime() {
         if (carRuntimeActive) return
         carRuntimeActive = true
+        // 验证码到期后先关闭全部高级开关，再判断是否恢复任何高级运行时。
+        runCatching { AdvancedGate.expireIfNeeded(this) }
 
         // 若进程启动时还不是车机模式，这里补做 OpenHC 运行时初始化（幂等）。
         ensureRuntimeInitialized()

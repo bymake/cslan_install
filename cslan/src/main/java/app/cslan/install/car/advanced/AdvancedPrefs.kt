@@ -162,6 +162,36 @@ object AdvancedPrefs {
             .commit()
     }
 
+    /** 验证码到期时关闭全部高级功能开关；保留目标应用、自启动规则列表等配置，仅把开关置为关闭。 */
+    fun disableAllSwitches(ctx: Context) {
+        val edit = sp(ctx).edit()
+            .putBoolean("background_enabled", false)
+            .putBoolean("network_debug_enabled", false)
+            .putBoolean("takeover_support_enabled", false)
+            .putBoolean("carplay_takeover_enabled", false)
+            .putBoolean("hi_car_enabled", false)
+            .putBoolean("media_takeover", false)
+            .putBoolean("forward_enabled", false)
+            .putBoolean("wechat_forward_enabled", false)
+            .putBoolean("custom_forward_enabled", false)
+            .putBoolean("engine_heat_seat_enabled", false)
+            .putBoolean("passenger_engine_heat_enabled", false)
+            .putBoolean("auto_start_enabled", false)
+        val rules = autoStartRules(ctx)
+        if (rules.isNotEmpty()) {
+            val arr = JSONArray()
+            rules.forEach { rule ->
+                arr.put(
+                    JSONObject()
+                        .put("package", rule.packageName)
+                        .put("label", rule.label)
+                        .put("enabled", false),
+                )
+            }
+            edit.putString("auto_start_rules", arr.toString())
+        }
+        edit.commit()
+    }
     /** 星号键映射开启前保存的原车方向盘自定义键模式（关闭映射时恢复）。 */
     fun wheelOriginalMode(ctx: Context): Int? =
         if (sp(ctx).contains("wheel_original_mode")) sp(ctx).getInt("wheel_original_mode", 0) else null

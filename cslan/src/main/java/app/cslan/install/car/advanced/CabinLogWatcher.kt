@@ -1,4 +1,5 @@
 package app.cslan.install.car.advanced
+import app.cslan.install.car.AdvancedGate
 
 import android.content.Context
 import android.content.pm.PackageManager
@@ -94,6 +95,7 @@ object CabinLogWatcher {
         }
         Log.i(TAG, "CabinLog key=$code")
         val app = appContext ?: return
+        if (AdvancedGate.expireIfNeeded(app)) return
         if (!WheelKeyAccessibilityService.isEnabled(app)) {
             Log.i(TAG, "CabinLog key=$code 已忽略：按键通道未开启")
             return

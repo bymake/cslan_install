@@ -1,4 +1,5 @@
 package app.cslan.install.car.advanced
+import app.cslan.install.car.AdvancedGate
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15,6 +16,7 @@ class AdvancedBootReceiver : BroadcastReceiver() {
         if (AppModeStore.saved(context) != AppMode.CAR) return
         val action = intent?.action ?: return
         if (action !in BOOT_ACTIONS) return
+        if (AdvancedGate.expireIfNeeded(context)) return
         // 仅在真正的开机事件里启动选定应用，应用升级后不抢前台
         if (action != Intent.ACTION_MY_PACKAGE_REPLACED) {
             runCatching { HiCarBridge.prepareBootEnvironment(context) }
@@ -58,6 +60,7 @@ class AdvancedBootReceiver : BroadcastReceiver() {
 class AdvancedWatchdogReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (AppModeStore.saved(context) != AppMode.CAR) return
+        runCatching { AdvancedGate.expireIfNeeded(context) }
         if (AdvancedPrefs.keepAliveNeeded(context)) {
             AdvancedKeepAliveService.start(context)
         }
