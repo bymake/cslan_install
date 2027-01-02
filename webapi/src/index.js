@@ -4,12 +4,10 @@
  * 同一个 Worker 按 Host 拆分两套职责：
  *
  * 1) 接口域名 api.cslan.com（只提供接口，不提供页面）：
- *    GET /                     {"message":"v <版本号>"}
- *    GET /api/health
- *    GET /v?package=<包名>&versionCode=2108
- *    GET /api/app/version?package=<包名>&versionCode=2108（旧客户端兼容别名）
- *    GET /api/app/notice?package=<包名>
- *    GET /api/app/download?package=<包名>
+ *    GET /                        {"message":"v <版本号>"}
+ *    GET /v?package=<包名>&versionCode=<版本号>   版本检查
+ *    GET /n?package=<包名>&channel=<通道>         通知/公告
+ *    GET /d?package=<包名>&channel=<通道>         APK 下载
  *    其余路径一律 404 {"message":"Not Found"}
  *
  * 2) 其他域名（cslan.com 等，只提供安装页，不提供接口）：
@@ -61,7 +59,7 @@ function resolvePackage(url) {
 }
 
 function downloadPath(pkg, channel) {
-  const base = `/api/app/download?package=${encodeURIComponent(pkg)}`;
+  const base = `/d?package=${encodeURIComponent(pkg)}`;
   return channel ? `${base}&channel=${encodeURIComponent(channel)}` : base;
 }
 
@@ -236,21 +234,7 @@ export default {
         return json({ message: `v ${legacyApp.versionName}` });
       }
 
-      if (path === "/api/health") {
-        return json({
-          ok: true,
-          service: "cslan-version-api-worker",
-          packageName: DEFAULT_PACKAGE,
-          appName: legacyApp.appName,
-          versionName: legacyApp.versionName,
-          versionCode: legacyApp.versionCode,
-          apkFile: legacyApp.apkFile,
-          packages: Object.keys(APPS),
-          time: Math.floor(Date.now() / 1000),
-        });
-      }
-
-      if (path === "/v" || path === "/api/app/version") {
+      if (path === "/v") {
         if (method !== "GET" && method !== "HEAD") {
           return json({ ok: false, error: "Method Not Allowed" }, 405);
         }
@@ -277,7 +261,7 @@ export default {
         return json(payload);
       }
 
-      if (path === "/api/app/notice") {
+      if (path === "/n") {
         if (method !== "GET" && method !== "HEAD") {
           return json({ ok: false, error: "Method Not Allowed" }, 405);
         }
@@ -298,7 +282,7 @@ export default {
         });
       }
 
-      if (path === "/api/app/download") {
+      if (path === "/d") {
         return serveApk(env, url, method);
       }
 
@@ -322,7 +306,7 @@ export default {
       return json(await installManifest(env, url, pkg, app));
     }
 
-    // 安装页同源下载 APK（页面脚本要求 APK 与页面同源，因此不能走接口域名的 /api/app/download）。
+    // 安装页同源下载 APK（页面脚本要求 APK 与页面同源，因此不能走接口域名的 /d）。
     if (path === "/apk") {
       return serveApk(env, url, method);
     }

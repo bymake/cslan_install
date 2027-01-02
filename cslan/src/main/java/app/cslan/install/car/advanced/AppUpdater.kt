@@ -52,7 +52,7 @@ object AppUpdater {
     fun checkNotice(packageName: String): NoticeInfo {
         val apiPackage = BuildConfig.VERSION_API_PACKAGE.ifBlank { packageName }
         val pkg = java.net.URLEncoder.encode(apiPackage, "UTF-8")
-        val json = AdvancedApi(VERSION_API_BASE_URL).get("/api/app/notice?package=$pkg${apiChannelSuffix()}", auth = false)
+        val json = AdvancedApi(VERSION_API_BASE_URL).get("/n?package=$pkg${apiChannelSuffix()}", auth = false)
         return parseNotice(json)
     }
 
