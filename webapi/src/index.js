@@ -1,17 +1,23 @@
 /**
  * Cloudflare Worker：Cslan / 智途+ 在线升级 API + WebUSB ADB 安装页
  *
- * 站点根目录直接是安装页：
- * GET /                WebUSB ADB 安装页（public/index.html）
- * GET /apps/app.json   安装页读取的应用清单（?package=包名，默认智途+渠道）
- * GET /assets/*、/favicon.svg  安装页静态资源
+ * 同一个 Worker 按 Host 拆分两套职责：
  *
- * 多包名升级接口：
- * GET /api/health
- * GET /v?package=<包名>&versionCode=2108
- * GET /api/app/version?package=<包名>&versionCode=2108（旧客户端兼容别名）
- * GET /api/app/notice?package=<包名>
- * GET /api/app/download?package=<包名>
+ * 1) 接口域名 api.cslan.com（只提供接口，不提供页面）：
+ *    GET /                     {"message":"v <版本号>"}
+ *    GET /api/health
+ *    GET /v?package=<包名>&versionCode=2108
+ *    GET /api/app/version?package=<包名>&versionCode=2108（旧客户端兼容别名）
+ *    GET /api/app/notice?package=<包名>
+ *    GET /api/app/download?package=<包名>
+ *    其余路径一律 404 {"message":"Not Found"}
+ *
+ * 2) 其他域名（cslan.com 等，只提供安装页，不提供接口）：
+ *    GET /                WebUSB ADB 安装页（public/index.html）
+ *    GET /apps/app.json   安装页读取的应用清单（?package=包名，默认智途+渠道）
+ *    GET /apk?package=<包名>  安装页同源下载 APK
+ *    GET /assets/*、/favicon.svg  安装页静态资源
+ *    其余路径（含 /v、/api/*）一律 404 {"message":"Not Found"}
  *
  * 不带 package 参数时默认使用 AD 平台签渠道 app.cslan.install.private.ad。
  * 静态 APK 放在 public/ 下，通过 ASSETS 绑定读取。
@@ -20,6 +26,9 @@
  */
 
 import { APPS, DEFAULT_PACKAGE } from "./apps.js";
+
+/** 只有这个主机名走接口，其余主机只提供安装页。 */
+const API_HOST = "api.cslan.com";
 
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
@@ -32,6 +41,10 @@ function json(data, status = 200) {
     status,
     headers: JSON_HEADERS,
   });
+}
+
+function notFound() {
+  return json({ message: "Not Found" }, 404);
 }
 
 function resolvePackage(url) {
@@ -133,14 +146,14 @@ async function apkAssetSize(env, url, apkFile) {
   return size;
 }
 
-/** 生成安装页读取的 app.json，与 /api/app/download 共用同一份版本配置。 */
+/** 生成安装页读取的 app.json；apk 必须是页面同源路径（安装页会校验）。 */
 async function installManifest(env, url, pkg, app) {
   const size = await apkAssetSize(env, url, app.apkFile);
   return {
     name: app.appName,
     packageName: pkg,
     versionName: app.versionName,
-    apk: `/api/app/download?package=${encodeURIComponent(pkg)}`,
+    apk: `/apk?package=${encodeURIComponent(pkg)}`,
     size,
   };
 }
@@ -160,11 +173,45 @@ async function resolveNotice(env, pkg, app) {
   return notice;
 }
 
+/** 返回对应包名的 APK 附件（接口域名与安装页同源下载共用）。 */
+async function serveApk(env, url, method) {
+  if (method !== "GET" && method !== "HEAD") {
+    return json({ ok: false, error: "Method Not Allowed" }, 405);
+  }
+  const { pkg, app } = resolvePackage(url);
+  if (!app) {
+    return json({ ok: false, error: `未知包名: ${pkg}` }, 404);
+  }
+  if (!env.ASSETS) {
+    return json({ ok: false, error: "缺少 ASSETS 绑定，请检查 wrangler 配置" }, 500);
+  }
+  const assetUrl = new URL(`/${app.apkFile}`, url.origin).toString();
+  const assetResp = await env.ASSETS.fetch(new Request(assetUrl, { method: "GET" }));
+  if (!assetResp.ok) {
+    return json({ ok: false, error: `APK 文件不存在: ${app.apkFile}` }, 404);
+  }
+  const headers = new Headers();
+  headers.set("Content-Type", "application/vnd.android.package-archive");
+  headers.set("Content-Disposition", `attachment; filename="${app.apkFile}"`);
+  headers.set("Cache-Control", "no-store");
+  headers.set("Access-Control-Allow-Origin", "*");
+  const length =
+    assetResp.headers.get("Content-Length") ||
+    (APK_SIZE_CACHE.has(app.apkFile) ? String(APK_SIZE_CACHE.get(app.apkFile)) : "");
+  if (length) headers.set("Content-Length", length);
+  return new Response(method === "HEAD" ? null : assetResp.body, {
+    status: 200,
+    headers,
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const method = request.method.toUpperCase();
+    const host = url.hostname.toLowerCase();
+    const isApiHost = host === API_HOST;
 
     if (method === "OPTIONS") {
       return new Response(null, {
@@ -180,105 +227,86 @@ export default {
     const publicBase = (env.PUBLIC_BASE_URL || url.origin).replace(/\/+$/, "");
     const legacyApp = APPS[DEFAULT_PACKAGE];
 
-    if (path === "/api/health") {
-      return json({
-        ok: true,
-        service: "cslan-version-api-worker",
-        packageName: DEFAULT_PACKAGE,
-        appName: legacyApp.appName,
-        versionName: legacyApp.versionName,
-        versionCode: legacyApp.versionCode,
-        apkFile: legacyApp.apkFile,
-        packages: Object.keys(APPS),
-        time: Math.floor(Date.now() / 1000),
-      });
+    // ---------- 接口域名 api.cslan.com：只有这里走接口 ----------
+    if (isApiHost) {
+      if (path === "/") {
+        if (method !== "GET" && method !== "HEAD") {
+          return json({ ok: false, error: "Method Not Allowed" }, 405);
+        }
+        return json({ message: `v ${legacyApp.versionName}` });
+      }
+
+      if (path === "/api/health") {
+        return json({
+          ok: true,
+          service: "cslan-version-api-worker",
+          packageName: DEFAULT_PACKAGE,
+          appName: legacyApp.appName,
+          versionName: legacyApp.versionName,
+          versionCode: legacyApp.versionCode,
+          apkFile: legacyApp.apkFile,
+          packages: Object.keys(APPS),
+          time: Math.floor(Date.now() / 1000),
+        });
+      }
+
+      if (path === "/v" || path === "/api/app/version") {
+        if (method !== "GET" && method !== "HEAD") {
+          return json({ ok: false, error: "Method Not Allowed" }, 405);
+        }
+        const { pkg, channel, app } = resolvePackage(url);
+        if (!app) {
+          return json({ ok: false, error: `未知包名: ${pkg}` }, 404);
+        }
+        const rawCode = url.searchParams.get("versionCode");
+        const clientCode = rawCode === null || rawCode === "" ? null : Number.parseInt(rawCode, 10);
+
+        const payload = {
+          ok: true,
+          appName: app.appName,
+          packageName: pkg,
+          versionName: app.versionName,
+          versionCode: app.versionCode,
+          downloadUrl: `${publicBase}${downloadPath(pkg, channel)}`,
+          changelog: app.changelog,
+          publishedAt: app.publishedAt,
+        };
+        if (clientCode !== null && Number.isFinite(clientCode)) {
+          payload.needUpdate = app.versionCode > clientCode;
+        }
+        return json(payload);
+      }
+
+      if (path === "/api/app/notice") {
+        if (method !== "GET" && method !== "HEAD") {
+          return json({ ok: false, error: "Method Not Allowed" }, 405);
+        }
+        const { pkg, app } = resolvePackage(url);
+        if (!app) {
+          return json({ ok: false, error: `未知包名: ${pkg}` }, 404);
+        }
+        const notice = await resolveNotice(env, pkg, app);
+        const active = notice.enabled && (notice.title !== "" || notice.content !== "");
+        return json({
+          ok: true,
+          packageName: pkg,
+          enabled: active,
+          id: active ? notice.id : "",
+          title: active ? notice.title : "",
+          content: active ? notice.content : "",
+          updatedAt: app.noticeUpdatedAt || app.publishedAt,
+        });
+      }
+
+      if (path === "/api/app/download") {
+        return serveApk(env, url, method);
+      }
+
+      // 接口域名不提供安装页及其静态资源。
+      return notFound();
     }
 
-    if (path === "/v" || path === "/api/app/version") {
-      if (method !== "GET" && method !== "HEAD") {
-        return json({ ok: false, error: "Method Not Allowed" }, 405);
-      }
-      const { pkg, channel, app } = resolvePackage(url);
-      if (!app) {
-        return json({ ok: false, error: `未知包名: ${pkg}` }, 404);
-      }
-      const rawCode = url.searchParams.get("versionCode");
-      const clientCode = rawCode === null || rawCode === "" ? null : Number.parseInt(rawCode, 10);
-
-      const payload = {
-        ok: true,
-        appName: app.appName,
-        packageName: pkg,
-        versionName: app.versionName,
-        versionCode: app.versionCode,
-        downloadUrl: `${publicBase}${downloadPath(pkg, channel)}`,
-        changelog: app.changelog,
-        publishedAt: app.publishedAt,
-      };
-      if (clientCode !== null && Number.isFinite(clientCode)) {
-        payload.needUpdate = app.versionCode > clientCode;
-      }
-      return json(payload);
-    }
-
-    if (path === "/api/app/notice") {
-      if (method !== "GET" && method !== "HEAD") {
-        return json({ ok: false, error: "Method Not Allowed" }, 405);
-      }
-      const { pkg, app } = resolvePackage(url);
-      if (!app) {
-        return json({ ok: false, error: `未知包名: ${pkg}` }, 404);
-      }
-      const notice = await resolveNotice(env, pkg, app);
-      const active = notice.enabled && (notice.title !== "" || notice.content !== "");
-      return json({
-        ok: true,
-        packageName: pkg,
-        enabled: active,
-        id: active ? notice.id : "",
-        title: active ? notice.title : "",
-        content: active ? notice.content : "",
-        updatedAt: app.noticeUpdatedAt || app.publishedAt,
-      });
-    }
-
-    if (path === "/api/app/download") {
-      if (method !== "GET" && method !== "HEAD") {
-        return json({ ok: false, error: "Method Not Allowed" }, 405);
-      }
-      const { pkg, app } = resolvePackage(url);
-      if (!app) {
-        return json({ ok: false, error: `未知包名: ${pkg}` }, 404);
-      }
-      if (!env.ASSETS) {
-        return json({ ok: false, error: "缺少 ASSETS 绑定，请检查 wrangler 配置" }, 500);
-      }
-      const assetUrl = new URL(`/${app.apkFile}`, url.origin).toString();
-      const assetResp = await env.ASSETS.fetch(
-        new Request(assetUrl, { method: "GET" })
-      );
-      if (!assetResp.ok) {
-        return json({ ok: false, error: `APK 文件不存在: ${app.apkFile}` }, 404);
-      }
-      const headers = new Headers();
-      headers.set("Content-Type", "application/vnd.android.package-archive");
-      headers.set(
-        "Content-Disposition",
-        `attachment; filename="${app.apkFile}"`
-      );
-      headers.set("Cache-Control", "no-store");
-      headers.set("Access-Control-Allow-Origin", "*");
-      const length =
-        assetResp.headers.get("Content-Length") ||
-        (APK_SIZE_CACHE.has(app.apkFile) ? String(APK_SIZE_CACHE.get(app.apkFile)) : "");
-      if (length) headers.set("Content-Length", length);
-      return new Response(method === "HEAD" ? null : assetResp.body, {
-        status: 200,
-        headers,
-      });
-    }
-
-    // ---------- WebUSB ADB 安装页（站点根目录，静态产物在 public/ 根下） ----------
+    // ---------- 其他域名（cslan.com 等）：只提供安装页 ----------
     if (path === "/") {
       return serveAsset(env, url, "/index.html", method);
     }
@@ -294,10 +322,16 @@ export default {
       return json(await installManifest(env, url, pkg, app));
     }
 
+    // 安装页同源下载 APK（页面脚本要求 APK 与页面同源，因此不能走接口域名的 /api/app/download）。
+    if (path === "/apk") {
+      return serveApk(env, url, method);
+    }
+
     if (path === "/favicon.svg" || path.startsWith("/assets/")) {
       return serveAsset(env, url, path, method);
     }
 
-    return json({ ok: false, error: "接口不存在" }, 404);
+    // 页面域名不提供任何接口（/v、/api/*）。
+    return notFound();
   },
 };

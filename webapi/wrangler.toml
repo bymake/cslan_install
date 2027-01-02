@@ -6,7 +6,11 @@ workers_dev = false
 preview_urls = false
 
 routes = [
-  { pattern = "api.cslan.com", custom_domain = true }
+  # 接口域名：只走 API（根路径返回 {"message":"v 版本号"}）
+  { pattern = "api.cslan.com", custom_domain = true },
+  # 根域接入前需先删掉 cslan.com 现有的 A 记录（目前回源到 CangLan Cloud 页面），
+  # 否则自定义域会冲突导致部署失败；确认可替换后取消注释：
+  # { pattern = "cslan.com", custom_domain = true },
 ]
 
 # public/ 下的 APK 作为静态资源随 Worker 一起部署
@@ -16,5 +20,5 @@ binding = "ASSETS"
 run_worker_first = true
 
 [vars]
-# 留空时自动使用请求域名 api.cslan.com
+# 留空时自动使用请求域名（接口域名 api.cslan.com）
 PUBLIC_BASE_URL = ""
