@@ -63,7 +63,8 @@ object QuickSidebar {
 
     private const val PANEL_WIDTH_DP = 68
     private const val ICON_SIZE_DP = 52
-    private const val ROW_HEIGHT_DP = 56
+    private const val ROW_HEIGHT_DP = 60
+    private const val PANEL_VERTICAL_PADDING_DP = 8
     private const val MAX_VISIBLE_SLOTS = 9
     private const val ARROW_WIDTH_DP = 22
     private const val ARROW_HEIGHT_DP = 62
@@ -542,17 +543,21 @@ object QuickSidebar {
     /** 固定 9 槽上限：最多完整显示 9 个列表项（快捷图标依次排列，加号位于列表最下端，随列表一起滚动）；屏幕较矮时等比压缩行高。 */
     private fun panelMetrics(app: Context, entryCount: Int): PanelMetrics {
         val screenHeight = app.resources.displayMetrics.heightPixels
+        val pad = dp(app, PANEL_VERTICAL_PADDING_DP)
         val maxPanelHeight = (screenHeight - dp(app, 24) * 2).coerceAtLeast(dp(app, 36))
         val rowHeight = minOf(
             dp(app, ROW_HEIGHT_DP),
-            (maxPanelHeight / MAX_VISIBLE_SLOTS).coerceAtLeast(dp(app, 32)),
+            ((maxPanelHeight - pad * 2) / MAX_VISIBLE_SLOTS).coerceAtLeast(dp(app, 32)),
         )
-        val maxSlots = minOf(MAX_VISIBLE_SLOTS, (maxPanelHeight / rowHeight).coerceAtLeast(1))
+        val maxSlots = minOf(
+            MAX_VISIBLE_SLOTS,
+            ((maxPanelHeight - pad * 2) / rowHeight).coerceAtLeast(1),
+        )
         val iconSize = minOf(dp(app, ICON_SIZE_DP), rowHeight - dp(app, 4))
             .coerceAtLeast(dp(app, 28))
         val desiredSlots = entryCount + 1
         val totalSlots = desiredSlots.coerceIn(1, maxSlots)
-        val panelHeight = totalSlots * rowHeight
+        val panelHeight = totalSlots * rowHeight + pad * 2
         return PanelMetrics(
             panelHeight = panelHeight,
             entryAreaHeight = panelHeight,
@@ -919,7 +924,8 @@ object QuickSidebar {
         val column = LinearLayout(app).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, 0, 0, 0)
+            val pad = dp(app, PANEL_VERTICAL_PADDING_DP)
+            setPadding(0, pad, 0, pad)
         }
         val icons = mutableListOf<Pair<ImageView, SidebarEntry>>()
         entries.forEach { entry ->
@@ -1284,7 +1290,7 @@ object QuickSidebar {
         val loc = IntArray(2)
         scroll.getLocationOnScreen(loc)
         val rowHeight = panelRowHeightPx.takeIf { it > 0 } ?: dp(app, ROW_HEIGHT_DP)
-        val localY = rawY - loc[1] + scroll.scrollY
+        val localY = rawY - loc[1] + scroll.scrollY - dp(app, PANEL_VERTICAL_PADDING_DP)
         val target = (localY / rowHeight.toFloat()).toInt().coerceIn(0, entries.size - 1)
         if (target == oldIndex) return
         val item = entries.removeAt(oldIndex)
