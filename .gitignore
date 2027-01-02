@@ -39,3 +39,11 @@ tv/**/google-services.json
 # Local WebAPI runtime state (outside temperature, link threshold)
 webapi/state.json
 webapi/state.json.tmp
+
+# Signing keys / certificates must never be tracked by Git
+/key/
+*.jks
+*.keystore
+*.p12
+*.pk8
+*.pem
