@@ -1000,7 +1000,14 @@ object QuickSidebar {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (dragActive && dragSourceView === v) {
-                        handleDragEnd(app, event.rawX, event.rawY, cancelled = false)
+                        val upX = event.rawX
+                        val upY = event.rawY
+                        // 必须等本次触摸事件派发结束后再重建面板，否则在 ViewGroup 派发过程中移除窗口会导致 TouchTarget 二次回收崩溃
+                        main.post {
+                            if (dragActive && dragSourceView === v) {
+                                handleDragEnd(app, upX, upY, cancelled = false)
+                            }
+                        }
                         true
                     } else {
                         false
@@ -1008,7 +1015,13 @@ object QuickSidebar {
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     if (dragActive && dragSourceView === v) {
-                        handleDragEnd(app, event.rawX, event.rawY, cancelled = true)
+                        val upX = event.rawX
+                        val upY = event.rawY
+                        main.post {
+                            if (dragActive && dragSourceView === v) {
+                                handleDragEnd(app, upX, upY, cancelled = true)
+                            }
+                        }
                         true
                     } else {
                         false
@@ -1197,6 +1210,8 @@ object QuickSidebar {
         dragActive = true
         dragEntry = entry
         dragSourceView = source
+        // 长按进入拖动后禁止 ScrollView 拦截后续移动事件，否则父容器会向图标发送 ACTION_CANCEL 中断拖动
+        source.parent?.requestDisallowInterceptTouchEvent(true)
         source.alpha = 0.22f
         source.rotation = 0f
         val floating = dragFloatingView ?: return
