@@ -884,7 +884,7 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                             checked = quickActionsEnabled,
                             extra = when {
                                 quickActionsEnabled && !overlayAllowed -> " · 需悬浮窗权限"
-                                quickActionsEnabled && !keyChannelOn -> " · 返回/主页需接管支持"
+                                quickActionsEnabled && !keyChannelOn -> " · 多任务需接管支持"
                                 else -> ""
                             },
                         ) { on ->
