@@ -8,9 +8,8 @@ preview_urls = false
 routes = [
   # 接口域名：只走 API（根路径返回 {"message":"v 版本号"}）
   { pattern = "api.cslan.com", custom_domain = true },
-  # 根域接入前需先删掉 cslan.com 现有的 A 记录（目前回源到 CangLan Cloud 页面），
-  # 否则自定义域会冲突导致部署失败；确认可替换后取消注释：
-  # { pattern = "cslan.com", custom_domain = true },
+  # 安装页域名：根域及其他任意非接口域名只提供安装页
+  { pattern = "cslan.com", custom_domain = true },
 ]
 
 # public/ 下的 APK 作为静态资源随 Worker 一起部署
