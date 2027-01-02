@@ -75,6 +75,7 @@ class AdvancedKeepAliveService : Service() {
         startForegroundCompat(buildNotification("后台保活运行中"))
         ensureWheelMediaKeys()
         CarPlayTakeover.apply(this)
+        QuickSidebar.apply(this)
         workerThread = HandlerThread("advanced-keepalive").apply { start() }
         handler = Handler(workerThread.looper)
         scheduleWatchdog()
@@ -89,6 +90,7 @@ class AdvancedKeepAliveService : Service() {
             NetworkDebug.stopProxy()
             ensureWheelMediaKeys() // 走"接管已关闭"分支：注销按键接收器
             CarPlayTakeover.shutdown()
+            QuickSidebar.shutdown()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
@@ -96,6 +98,7 @@ class AdvancedKeepAliveService : Service() {
         startForegroundCompat(buildNotification(lastNotificationText.ifBlank { "后台保活运行中" }))
         ensureWheelMediaKeys()
         CarPlayTakeover.apply(this)
+        QuickSidebar.apply(this)
         if (::handler.isInitialized) {
             handler.post { runCatching { NetworkDebug.syncProxy(this@AdvancedKeepAliveService) } }
         }
@@ -106,6 +109,7 @@ class AdvancedKeepAliveService : Service() {
     override fun onDestroy() {
         NetworkDebug.stopProxy()
         CarPlayTakeover.shutdown()
+        QuickSidebar.shutdown()
         unregisterWheelReceiver()
         if (::handler.isInitialized) handler.removeCallbacksAndMessages(null)
         if (::workerThread.isInitialized) workerThread.quitSafely()

@@ -2,6 +2,8 @@ package app.cslan.install.car
 
 import android.app.NotificationManager
 import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
@@ -80,6 +82,7 @@ import app.cslan.install.car.advanced.CarToolsNotificationListener
 import app.cslan.install.car.advanced.SECURE_ENABLED_NOTIFICATION_LISTENERS
 import app.cslan.install.car.advanced.MediaKeyDispatcher
 import app.cslan.install.car.advanced.NetworkDebug
+import app.cslan.install.car.advanced.QuickSidebar
 import app.cslan.install.car.advanced.WheelCustomApp
 import app.cslan.install.car.advanced.WheelKeyAccessibilityService
 import app.cslan.install.common.ui.components.AppleButtonSurface
@@ -180,9 +183,21 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
     var notificationsAllowed by remember {
         mutableStateOf(notificationManager?.areNotificationsEnabled() ?: true)
     }
+    // 快捷操作（悬浮侧边栏）：需要 SYSTEM_ALERT_WINDOW
+    var quickActionsEnabled by remember { mutableStateOf(AdvancedPrefs.quickActionsEnabled(context)) }
+    var overlayAllowed by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     LaunchedEffect(Unit) {
         while (true) {
             notificationsAllowed = notificationManager?.areNotificationsEnabled() ?: true
+            val allowed = Settings.canDrawOverlays(context)
+            overlayAllowed = allowed
+            if (quickActionsEnabled) {
+                if (allowed) {
+                    QuickSidebar.apply(context)
+                } else {
+                    QuickSidebar.shutdown()
+                }
+            }
             delay(1500)
         }
     }
@@ -861,6 +876,46 @@ fun CompactAdvancedScreen(modifier: Modifier = Modifier) {
                                     AdvancedKeepAliveService.stop(context)
                                 }
                                 message = "CarPlay 接管已关闭"
+                            }
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        StatusSwitchRow(
+                            label = "快捷操作",
+                            checked = quickActionsEnabled,
+                            extra = when {
+                                quickActionsEnabled && !overlayAllowed -> " · 需悬浮窗权限"
+                                quickActionsEnabled && !keyChannelOn -> " · 返回/主页需接管支持"
+                                else -> ""
+                            },
+                        ) { on ->
+                            quickActionsEnabled = on
+                            AdvancedPrefs.setQuickActionsEnabled(context, on)
+                            if (on) {
+                                AdvancedKeepAliveService.start(context)
+                                if (Settings.canDrawOverlays(context)) {
+                                    overlayAllowed = true
+                                    QuickSidebar.apply(context)
+                                    message = "快捷操作已开启"
+                                } else {
+                                    val uri = Uri.parse("package:${context.packageName}")
+                                    val opened = runCatching {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, uri)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }.isSuccess
+                                    message = if (opened) {
+                                        "快捷操作已开启，请授予“显示在其他应用上层”权限"
+                                    } else {
+                                        "快捷操作已开启，但无法打开悬浮窗权限设置"
+                                    }
+                                }
+                            } else {
+                                QuickSidebar.shutdown()
+                                if (!AdvancedPrefs.keepAliveNeeded(context)) {
+                                    AdvancedKeepAliveService.stop(context)
+                                }
+                                message = "快捷操作已关闭"
                             }
                         }
                         Spacer(Modifier.height(5.dp))

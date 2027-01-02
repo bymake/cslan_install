@@ -18,10 +18,10 @@ export const APPS = {
   // 公签渠道。
   "app.cslan.install.public": {
     appName: "通用安装",
-    versionName: "1.23.11",
-    versionCode: 2128,
-    apkFile: "cslan_install-public-v1.23.11.apk",
-    changelog: "1.23.11：适配公告接口 /n，修复启动通知拉取。",
+    versionName: "1.24.0",
+    versionCode: 2129,
+    apkFile: "cslan_install-public-v1.24.0.apk",
+    changelog: "1.24.0：高级页 04 系统新增“快捷操作”悬浮侧边栏开关。",
     publishedAt: "2027-01-02",
     noticeUpdatedAt: "2027-01-02",
     notice: TEST_NOTICE,
@@ -30,10 +30,10 @@ export const APPS = {
   // AD 平台签渠道（智途+）。
   "app.cslan.install.private.ad": {
     appName: "智途+",
-    versionName: "1.23.11",
-    versionCode: 2128,
-    apkFile: "cslan_install-private-ad-v1.23.11-platform.apk",
-    changelog: "1.23.11：适配公告接口 /n，修复启动通知拉取。",
+    versionName: "1.24.0",
+    versionCode: 2129,
+    apkFile: "cslan_install-private-ad-v1.24.0-platform.apk",
+    changelog: "1.24.0：高级页 04 系统新增“快捷操作”悬浮侧边栏开关。",
     publishedAt: "2027-01-02",
     noticeUpdatedAt: "2027-01-02",
     notice: TEST_NOTICE,

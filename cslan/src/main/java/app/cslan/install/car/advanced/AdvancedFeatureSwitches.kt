@@ -21,6 +21,8 @@ object AdvancedFeatureSwitches {
             Handler(Looper.getMainLooper()).post {
                 runCatching { CarPlayTakeover.shutdown() }
                     .onFailure { android.util.Log.w("CarTools", "到期关闭 CarPlay 接管失败：${it.javaClass.simpleName}: ${it.message}") }
+                runCatching { QuickSidebar.shutdown() }
+                    .onFailure { android.util.Log.w("CarTools", "到期关闭快捷操作失败：${it.javaClass.simpleName}: ${it.message}") }
                 runCatching { HiCarBridge.disable(app) }
                     .onFailure { android.util.Log.w("CarTools", "到期关闭 HiCar 失败：${it.javaClass.simpleName}: ${it.message}") }
                 runCatching { AdvancedKeepAliveService.stop(app) }

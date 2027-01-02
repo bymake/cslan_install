@@ -247,6 +247,12 @@ class WheelKeyAccessibilityService : AccessibilityService() {
         /** 按键通道是否真正已连接：只有绑定成功后才能在 onKeyEvent 收到按键。 */
         fun isEnabled(ctx: Context): Boolean = instance != null
 
+        /** 供「快捷操作」悬浮栏执行返回/主页/多任务；无障碍未连接时返回 false。 */
+        fun globalAction(action: Int): Boolean {
+            val service = instance ?: return false
+            return runCatching { service.performGlobalAction(action) }.getOrDefault(false)
+        }
+
         /**
          * 尝试把本应用无障碍服务写入系统启用列表（需要 WRITE_SECURE_SETTINGS）。
          * 平台签名安装后该权限自动授予，这里用于车机启动 / 安装后自动补齐按键通道。

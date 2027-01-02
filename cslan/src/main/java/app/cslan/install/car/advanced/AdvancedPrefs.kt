@@ -73,7 +73,7 @@ object AdvancedPrefs {
         val mediaActive = mediaTakeover(ctx) && takeoverSupportEnabled(ctx)
         return backgroundEnabled(ctx) || mediaActive || engineHeatEnabled(ctx) ||
             passengerEngineHeatEnabled(ctx) || hiCarEnabled(ctx) || carPlayTakeoverEnabled(ctx) ||
-            networkDebugEnabled(ctx)
+            networkDebugEnabled(ctx) || quickActionsEnabled(ctx)
     }
 
     // ---- 网络调试（手动开启本机 adbd TCP 5555，从 HiCarBridge 抽出的独立功能） ----
@@ -114,6 +114,13 @@ object AdvancedPrefs {
 
     fun setHiCarEnabled(ctx: Context, enabled: Boolean) {
         sp(ctx).edit().putBoolean("hi_car_enabled", enabled).commit()
+    }
+
+    // ---- 快捷操作（悬浮侧边栏）----
+    fun quickActionsEnabled(ctx: Context): Boolean = sp(ctx).getBoolean("quick_actions_enabled", false)
+
+    fun setQuickActionsEnabled(ctx: Context, enabled: Boolean) {
+        sp(ctx).edit().putBoolean("quick_actions_enabled", enabled).commit()
     }
 
     // ---- 功能 6：方向盘 ----
@@ -170,6 +177,7 @@ object AdvancedPrefs {
             .putBoolean("takeover_support_enabled", false)
             .putBoolean("carplay_takeover_enabled", false)
             .putBoolean("hi_car_enabled", false)
+            .putBoolean("quick_actions_enabled", false)
             .putBoolean("media_takeover", false)
             .putBoolean("forward_enabled", false)
             .putBoolean("wechat_forward_enabled", false)
