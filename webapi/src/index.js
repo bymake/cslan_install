@@ -1,9 +1,9 @@
 /**
- * Cloudflare Worker：Cslan / 智途爱东 在线升级 API + WebUSB ADB 安装页
+ * Cloudflare Worker：Cslan / 智途+ 在线升级 API + WebUSB ADB 安装页
  *
  * 站点根目录直接是安装页：
  * GET /                WebUSB ADB 安装页（public/index.html）
- * GET /apps/app.json   安装页读取的应用清单（?package=包名，默认智途爱东渠道）
+ * GET /apps/app.json   安装页读取的应用清单（?package=包名，默认智途+渠道）
  * GET /assets/*、/favicon.svg  安装页静态资源
  *
  * 多包名升级接口：

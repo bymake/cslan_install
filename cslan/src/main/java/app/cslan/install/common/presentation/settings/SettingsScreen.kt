@@ -90,6 +90,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val REPO_URL = "Mail: root@cslan.com"
+private const val AD_PROJECT_TITLE = "AD越野 定制专版 ©"
+private const val AD_PROJECT_FEEDBACK = "项目反馈"
+private const val AD_PROJECT_MAIL = "Mail: help@cslan.com"
 
 
 /**
@@ -118,6 +121,7 @@ fun SettingsScreen(
     }
     val context = LocalContext.current
     val compact = app.cslan.install.LocalTvCompactLayout.current
+    val isPrivateAdChannel = app.cslan.install.BuildConfig.CHANNEL == "privateAd"
     val currentMode = remember { AppModeStore.saved(context) ?: AppMode.PHONE }
     val scope = rememberCoroutineScope()
     val version = remember {
@@ -386,18 +390,33 @@ fun SettingsScreen(
             }) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        stringResource(R.string.tv_settings_open_source_title),
+                        if (isPrivateAdChannel) AD_PROJECT_TITLE else stringResource(R.string.tv_settings_open_source_title),
                         style = if (compact) MaterialTheme.typography.titleMedium.copy(fontSize = 13.5.sp, lineHeight = 17.sp) else MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(if (compact) 3.dp else 8.dp))
-                    Text(
-                        REPO_URL,
-                        style = if (compact) MaterialTheme.typography.bodyMedium.copy(fontSize = 11.5.sp, lineHeight = 15.sp) else MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    if (isPrivateAdChannel) {
+                        Text(
+                            AD_PROJECT_FEEDBACK,
+                            style = if (compact) MaterialTheme.typography.bodyMedium.copy(fontSize = 11.5.sp, lineHeight = 15.sp) else MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
+                        Text(
+                            AD_PROJECT_MAIL,
+                            style = if (compact) MaterialTheme.typography.bodyMedium.copy(fontSize = 11.5.sp, lineHeight = 15.sp) else MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    } else {
+                        Text(
+                            REPO_URL,
+                            style = if (compact) MaterialTheme.typography.bodyMedium.copy(fontSize = 11.5.sp, lineHeight = 15.sp) else MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
             }
         }
