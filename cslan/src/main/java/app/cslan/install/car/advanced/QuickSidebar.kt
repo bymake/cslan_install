@@ -1,6 +1,7 @@
 package app.cslan.install.car.advanced
 
 import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -17,6 +18,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -30,9 +32,10 @@ import kotlin.math.abs
 
 /**
  * 车机高级页「04 系统 - 快捷操作」：
- * - 收起时只在屏幕左侧边缘显示一个毛玻璃小箭头；左侧任意位置向右滑动可唤出。
- * - 展开后只显示图标：默认仅「多任务」，可长按删除；底部固定一个空图标加号，点击选择应用/多任务新增。
- * - 点击面板外的空白区域自动收回并重新显示左侧小箭头。
+ * - 收起时只在屏幕左侧显示贴边毛玻璃小箭头（仅外侧圆角、箭头居中）；
+ *   左侧整条边缘透明热区，任意位置向右滑动或点击小箭头唤出。
+ * - 展开时面板从左侧滑入，点击空白处收回，面板向左滑出后箭头淡入滑出。
+ * - 面板只显示图标：默认仅「多任务」，可长按删除；底部固定空图标加号，点击选择应用/多任务新增。
  * - 列表持久化到 AdvancedPrefs 同一份 SharedPreferences 中。
  */
 object QuickSidebar {
@@ -46,11 +49,22 @@ object QuickSidebar {
 
     private var appContext: Context? = null
     private var windowManager: WindowManager? = null
-    private var handleView: View? = null
+
+    private var touchStripView: View? = null
+    private var arrowView: View? = null
+    private var arrowParams: WindowManager.LayoutParams? = null
+    private var arrowAnimator: ValueAnimator? = null
+
     private var panelView: View? = null
+    private var panelParams: WindowManager.LayoutParams? = null
+    private var panelAnimator: ValueAnimator? = null
     private var scrimView: View? = null
+
     private var pickerView: View? = null
+    private var pickerCardView: View? = null
+
     private var panelOpen = false
+    private var panelClosing = false
     private var generation = 0
     private var appsLoading = false
     private var appShortcuts: List<AppShortcut> = emptyList()
@@ -101,7 +115,7 @@ object QuickSidebar {
             teardown()
             return
         }
-        if (appContext === app && (handleView != null || panelView != null)) return
+        if (appContext === app && (touchStripView != null || panelView != null)) return
 
         teardown()
         appContext = app
@@ -111,7 +125,7 @@ object QuickSidebar {
                 WheelKeyAccessibilityService.ensureEnabled(app)
             }
         }
-        showHandle(app)
+        showHandle(app, animateIn = false)
         loadApps(app, generation)
     }
 
@@ -124,7 +138,8 @@ object QuickSidebar {
         teardown()
     }
 
-    fun isShowing(): Boolean = handleView != null || panelView != null || pickerView != null
+    fun isShowing(): Boolean =
+        arrowView != null || touchStripView != null || panelView != null || pickerView != null
 
     private fun isEnabled(app: Context): Boolean =
         AppModeStore.saved(app) == AppMode.CAR && AdvancedPrefs.quickActionsEnabled(app)
@@ -134,14 +149,37 @@ object QuickSidebar {
         appsLoading = false
         appShortcuts = emptyList()
         panelOpen = false
-        removeOverlayView(pickerView)
-        removeOverlayView(panelView)
-        removeOverlayView(scrimView)
-        removeOverlayView(handleView)
+        panelClosing = false
+        val oldPicker = pickerView
+        val oldCard = pickerCardView
+        val oldPanel = panelView
+        val oldScrim = scrimView
+        val oldStrip = touchStripView
+        val oldArrow = arrowView
+        val oldWm = windowManager
+        // 先清空引用，防止取消动画时回调再次执行 finishClosePanel/showHandle
         pickerView = null
+        pickerCardView = null
         panelView = null
+        panelParams = null
         scrimView = null
-        handleView = null
+        touchStripView = null
+        arrowView = null
+        arrowParams = null
+        arrowAnimator?.cancel()
+        arrowAnimator = null
+        panelAnimator?.cancel()
+        panelAnimator = null
+        oldPanel?.animate()?.cancel()
+        oldScrim?.animate()?.cancel()
+        oldPicker?.animate()?.cancel()
+        oldCard?.animate()?.cancel()
+        listOf(oldPicker, oldPanel, oldScrim, oldStrip, oldArrow).forEach { view ->
+            if (view != null && oldWm != null) {
+                runCatching { oldWm.removeViewImmediate(view) }
+                    .onFailure { Log.w(TAG, "快捷操作移除悬浮窗失败：${it.javaClass.simpleName}: ${it.message}") }
+            }
+        }
         windowManager = null
         appContext = null
     }
@@ -159,6 +197,7 @@ object QuickSidebar {
         height: Int,
         gravity: Int,
         blurRadiusDp: Int = 0,
+        touchable: Boolean = true,
     ): WindowManager.LayoutParams {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -166,13 +205,20 @@ object QuickSidebar {
             @Suppress("DEPRECATION")
             WindowManager.LayoutParams.TYPE_PHONE
         }
+        var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        if (!touchable) {
+            flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+        if (blurRadiusDp > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        }
         val params = WindowManager.LayoutParams(
             width,
             height,
             type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            flags,
             PixelFormat.TRANSLUCENT,
         ).apply {
             this.gravity = gravity
@@ -180,34 +226,54 @@ object QuickSidebar {
             y = 0
         }
         if (blurRadiusDp > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
             runCatching { params.blurBehindRadius = dp(ctx, blurRadiusDp) }
         }
         return params
     }
 
-    // ---- 收起态：左侧整条边缘热区 + 居中毛玻璃小箭头 ----
+    // ---- 收起态：左侧整条边缘透明热区 + 贴边毛玻璃小箭头 ----
 
-    private fun showHandle(app: Context) {
+    private fun showHandle(app: Context, animateIn: Boolean) {
         val wm = windowManager ?: return
         if (!isEnabled(app) || !Settings.canDrawOverlays(app)) return
-        val arrow = TextView(app).apply {
-            text = "›"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = glassBackground(app, Color.argb(132, 28, 32, 40), 9f, Color.argb(90, 255, 255, 255))
-            elevation = dp(app, 3).toFloat()
-            alpha = 0.88f
+        removeOverlayView(touchStripView)
+        removeOverlayView(arrowView)
+        touchStripView = null
+        arrowView = null
+        arrowParams = null
+
+        val arrowWidth = dp(app, 22)
+        val arrowHeight = dp(app, 62)
+
+        val arrow = FrameLayout(app).apply {
+            background = edgeGlassBackground(app)
+            elevation = dp(app, 4).toFloat()
+            alpha = if (animateIn) 0f else 1f
             contentDescription = "展开快捷操作"
         }
+        arrow.addView(
+            ImageView(app).apply {
+                setImageResource(R.drawable.ic_quick_arrow)
+                setColorFilter(Color.WHITE)
+                alpha = 0.92f
+            },
+            FrameLayout.LayoutParams(dp(app, 12), dp(app, 20), Gravity.CENTER),
+        )
+
+        val arrowLp = overlayParams(
+            ctx = app,
+            width = arrowWidth,
+            height = arrowHeight,
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL,
+            blurRadiusDp = 20,
+            touchable = false,
+        ).apply {
+            x = if (animateIn) -arrowWidth else 0
+        }
+
         val strip = FrameLayout(app).apply {
             setBackgroundColor(Color.TRANSPARENT)
-            clipChildren = false
-            addView(
-                arrow,
-                FrameLayout.LayoutParams(dp(app, 18), dp(app, 46), Gravity.START or Gravity.CENTER_VERTICAL),
-            )
+            alpha = if (animateIn) 0f else 1f
         }
         val swipeThreshold = dp(app, 26).toFloat()
         val touchSlop = dp(app, 8).toFloat()
@@ -222,7 +288,6 @@ object QuickSidebar {
                     downRawY = event.rawY
                     moved = false
                     opened = false
-                    arrow.alpha = 1f
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -236,49 +301,79 @@ object QuickSidebar {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    arrow.alpha = 0.88f
                     if (!opened && !moved) {
-                        val arrowCenterY = strip.height / 2f
-                        if (abs(event.y - arrowCenterY) <= dp(app, 32) && event.x <= dp(app, 22)) {
+                        val centerY = strip.height / 2f
+                        if (abs(event.y - centerY) <= dp(app, 34) && event.x <= dp(app, 26)) {
                             main.post { showPanel(app) }
                         }
                     }
                     true
                 }
-                MotionEvent.ACTION_CANCEL -> {
-                    arrow.alpha = 0.88f
-                    true
-                }
-                else -> false
+                else -> true
             }
         }
-        val lp = overlayParams(
+        val stripLp = overlayParams(
             ctx = app,
-            width = dp(app, 18),
+            width = dp(app, 24),
             height = WindowManager.LayoutParams.MATCH_PARENT,
             gravity = Gravity.START or Gravity.TOP,
         )
+
         runCatching {
-            wm.addView(strip, lp)
-            handleView = strip
+            wm.addView(arrow, arrowLp)
+            wm.addView(strip, stripLp)
+            arrowView = arrow
+            arrowParams = arrowLp
+            touchStripView = strip
+            if (animateIn) animateArrowIn(app, arrow, arrowLp, strip)
             Log.i(TAG, "快捷操作悬浮箭头已显示")
         }.onFailure {
+            removeOverlayView(arrow)
+            removeOverlayView(strip)
             Log.w(TAG, "添加快捷操作悬浮箭头失败：${it.javaClass.simpleName}: ${it.message}")
         }
     }
 
-    // ---- 展开态：空白遮罩 + 图标面板 ----
+    private fun animateArrowIn(
+        app: Context,
+        arrow: View,
+        params: WindowManager.LayoutParams,
+        strip: View,
+    ) {
+        val wm = windowManager ?: return
+        val startX = -params.width
+        arrowAnimator?.cancel()
+        val anim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 260L
+            interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+            addUpdateListener { va ->
+                if (arrowView !== arrow) return@addUpdateListener
+                val f = va.animatedValue as Float
+                params.x = (startX * (1f - f)).toInt()
+                arrow.alpha = f.coerceAtMost(1f)
+                strip.alpha = (f * 0.99f).coerceAtMost(1f)
+                runCatching { wm.updateViewLayout(arrow, params) }
+            }
+            start()
+        }
+        arrowAnimator = anim
+    }
+
+    // ---- 展开态：空白遮罩 + 滑入图标面板 ----
 
     private fun showPanel(app: Context) {
         val wm = windowManager ?: return
-        if (panelOpen || pickerView != null || !isEnabled(app) || !Settings.canDrawOverlays(app)) return
-        removeOverlayView(handleView)
-        handleView = null
+        if (panelOpen || panelClosing || pickerView != null || !isEnabled(app) || !Settings.canDrawOverlays(app)) return
+
+        cancelArrowAndRemove()
+        arrowAnimator?.cancel()
+        arrowAnimator = null
 
         val scrim = FrameLayout(app).apply {
-            setBackgroundColor(Color.TRANSPARENT)
+            setBackgroundColor(Color.argb(26, 0, 0, 0))
+            alpha = 0f
             setOnTouchListener { _, event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN && panelOpen) {
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     main.post { closePanel(app) }
                 }
                 true
@@ -293,66 +388,155 @@ object QuickSidebar {
         runCatching { wm.addView(scrim, scrimLp) }
             .onFailure {
                 Log.w(TAG, "添加快捷操作空白遮罩失败：${it.javaClass.simpleName}: ${it.message}")
-                showHandle(app)
+                showHandle(app, animateIn = true)
                 return
             }
         scrimView = scrim
+        scrim.animate().alpha(1f).setDuration(230L).start()
         panelOpen = true
-        addPanelWindow(app)
+        panelClosing = false
+        addPanelWindow(app, animateIn = true)
         Log.i(TAG, "快捷操作面板已展开")
     }
 
-    private fun addPanelWindow(app: Context) {
+    private fun cancelArrowAndRemove() {
+        removeOverlayView(touchStripView)
+        removeOverlayView(arrowView)
+        touchStripView = null
+        arrowView = null
+        arrowParams = null
+    }
+
+    private fun addPanelWindow(app: Context, animateIn: Boolean) {
         val wm = windowManager ?: return
         val entryCount = readEntries(app).size
         val screenHeight = app.resources.displayMetrics.heightPixels
         val maxHeight = (screenHeight * 0.78f).toInt().coerceAtLeast(dp(app, 72))
         val desired = dp(app, 16) + (entryCount + 1) * dp(app, 56)
         val panelHeight = desired.coerceAtMost(maxHeight)
-        val panel = buildPanel(app)
+        val panelWidth = dp(app, 68)
+        val panel = buildPanel(app).apply {
+            alpha = if (animateIn) 0f else 1f
+        }
         val lp = overlayParams(
             ctx = app,
-            width = dp(app, 68),
+            width = panelWidth,
             height = panelHeight,
             gravity = Gravity.START or Gravity.CENTER_VERTICAL,
             blurRadiusDp = 24,
-        )
+        ).apply {
+            x = if (animateIn) -panelWidth else 0
+        }
         runCatching {
             wm.addView(panel, lp)
             panelView = panel
+            panelParams = lp
+            if (animateIn) animatePanelIn(panel, lp)
         }.onFailure {
             Log.w(TAG, "添加快捷操作面板失败：${it.javaClass.simpleName}: ${it.message}")
             if (panelOpen && panelView == null) closePanel(app)
         }
     }
 
-    private fun refreshPanel(app: Context) {
-        if (!panelOpen) return
-        removeOverlayView(panelView)
-        panelView = null
-        addPanelWindow(app)
+    private fun animatePanelIn(panel: View, lp: WindowManager.LayoutParams) {
+        val wm = windowManager ?: return
+        val startX = -lp.width
+        panelAnimator?.cancel()
+        val anim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 300L
+            interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+            addUpdateListener { va ->
+                if (panelView !== panel) return@addUpdateListener
+                val f = va.animatedValue as Float
+                lp.x = (startX * (1f - f)).toInt()
+                panel.alpha = f.coerceAtMost(1f)
+                runCatching { wm.updateViewLayout(panel, lp) }
+            }
+            start()
+        }
+        panelAnimator = anim
     }
 
-    private fun closePanel(app: Context) {
-        if (!panelOpen && panelView == null && scrimView == null && pickerView == null) {
-            if (handleView == null && isEnabled(app) && Settings.canDrawOverlays(app)) showHandle(app)
+    private fun refreshPanel(app: Context) {
+        if (!panelOpen || panelClosing) return
+        cancelPanelAnimator()
+        removeOverlayView(panelView)
+        panelView = null
+        panelParams = null
+        addPanelWindow(app, animateIn = false)
+    }
+
+    private fun cancelPanelAnimator() {
+        panelAnimator?.cancel()
+        panelAnimator = null
+        panelView?.animate()?.cancel()
+    }
+
+    private fun closePanel(app: Context, onClosed: (() -> Unit)? = null) {
+        if (panelClosing) return
+        if (!panelOpen || panelView == null) {
+            onClosed?.invoke()
             return
         }
-        closePicker(app)
-        removeOverlayView(panelView)
+        closePicker(app, immediate = true)
+        panelClosing = true
+        cancelPanelAnimator()
+        val panel = panelView ?: run {
+            panelClosing = false
+            onClosed?.invoke()
+            return
+        }
+        val lp = panelParams
+        val wm = windowManager
+        scrimView?.animate()?.alpha(0f)?.setDuration(170L)?.start()
+        if (lp == null || wm == null) {
+            finishClosePanel(app, panel, onClosed)
+            return
+        }
+        val startX = lp.x
+        val endX = -lp.width
+        val anim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 210L
+            interpolator = PathInterpolator(0.4f, 0f, 0.8f, 0.55f)
+            addUpdateListener { va ->
+                if (panelView !== panel) return@addUpdateListener
+                val f = va.animatedValue as Float
+                lp.x = (startX + (endX - startX) * f).toInt()
+                panel.alpha = 1f - f
+                runCatching { wm.updateViewLayout(panel, lp) }
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (panelView !== panel) return
+                    finishClosePanel(app, panel, onClosed)
+                }
+            })
+            start()
+        }
+        panelAnimator = anim
+    }
+
+    private fun finishClosePanel(app: Context, panel: View, onClosed: (() -> Unit)?) {
+        removeOverlayView(panel)
         removeOverlayView(scrimView)
-        panelView = null
+        if (panelView === panel) panelView = null
+        panelParams = null
         scrimView = null
         panelOpen = false
-        if (isEnabled(app) && Settings.canDrawOverlays(app)) showHandle(app)
+        panelClosing = false
+        panelAnimator = null
+        if (isEnabled(app) && Settings.canDrawOverlays(app) && pickerView == null) {
+            showHandle(app, animateIn = true)
+        }
         Log.i(TAG, "快捷操作面板已收回")
+        onClosed?.invoke()
     }
 
     private fun buildPanel(app: Context): View {
         val scroll = ScrollView(app).apply {
             isVerticalScrollBarEnabled = false
             isFillViewport = true
-            background = glassBackground(app, Color.argb(178, 24, 28, 36), 18f, Color.argb(64, 255, 255, 255))
+            background = glassBackground(app, Color.argb(176, 24, 28, 36), 18f, Color.argb(64, 255, 255, 255))
             clipToOutline = true
             elevation = dp(app, 6).toFloat()
         }
@@ -370,8 +554,7 @@ object QuickSidebar {
         )
 
         readEntries(app).forEach { entry ->
-            val icon = buildIconView(app, entry)
-            column.addView(icon)
+            column.addView(buildIconView(app, entry))
         }
         column.addView(
             plusIconView(app).apply {
@@ -396,13 +579,12 @@ object QuickSidebar {
             iconView.setColorFilter(Color.WHITE)
         } else {
             val shortcut = resolveShortcut(app, entry)
-            iconView.setImageDrawable(
-                shortcut?.icon ?: app.packageManager.defaultActivityIcon,
-            )
+            iconView.setImageDrawable(shortcut?.icon ?: app.packageManager.defaultActivityIcon)
         }
         iconView.setOnClickListener {
-            closePanel(app)
-            main.postDelayed({ executeEntry(app, entry) }, 60)
+            closePanel(app) {
+                executeEntry(app, entry)
+            }
         }
         iconView.setOnLongClickListener {
             removeEntry(app, entry)
@@ -433,6 +615,7 @@ object QuickSidebar {
         if (pickerView != null) return
         val root = FrameLayout(app).apply {
             setBackgroundColor(Color.argb(125, 0, 0, 0))
+            alpha = 0f
             setOnClickListener { closePicker(app) }
         }
         val screenWidth = app.resources.displayMetrics.widthPixels
@@ -447,6 +630,9 @@ object QuickSidebar {
             setPadding(dp(app, 14), dp(app, 14), dp(app, 14), dp(app, 10))
             isClickable = true
             setOnClickListener { }
+            scaleX = 0.96f
+            scaleY = 0.96f
+            alpha = 0f
         }
         card.addView(
             TextView(app).apply {
@@ -460,9 +646,7 @@ object QuickSidebar {
             isVerticalScrollBarEnabled = false
             isFillViewport = true
         }
-        val listColumn = LinearLayout(app).apply {
-            orientation = LinearLayout.VERTICAL
-        }
+        val listColumn = LinearLayout(app).apply { orientation = LinearLayout.VERTICAL }
         list.addView(
             listColumn,
             FrameLayout.LayoutParams(
@@ -510,10 +694,7 @@ object QuickSidebar {
             }
         }
 
-        root.addView(
-            card,
-            FrameLayout.LayoutParams(cardWidth, cardHeight, Gravity.CENTER),
-        )
+        root.addView(card, FrameLayout.LayoutParams(cardWidth, cardHeight, Gravity.CENTER))
         val lp = overlayParams(
             ctx = app,
             width = WindowManager.LayoutParams.MATCH_PARENT,
@@ -524,6 +705,15 @@ object QuickSidebar {
         runCatching {
             wm.addView(root, lp)
             pickerView = root
+            pickerCardView = card
+            root.animate().alpha(1f).setDuration(200L).start()
+            card.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(280L)
+                .setInterpolator(PathInterpolator(0.22f, 1f, 0.36f, 1f))
+                .start()
             Log.i(TAG, "快捷操作新增图标选择器已展开")
         }.onFailure {
             Log.w(TAG, "打开快捷操作新增图标选择器失败：${it.javaClass.simpleName}: ${it.message}")
@@ -575,12 +765,39 @@ object QuickSidebar {
             )
         }
 
-    private fun closePicker(app: Context) {
-        if (pickerView != null) {
-            removeOverlayView(pickerView)
-            pickerView = null
-            Log.i(TAG, "快捷操作新增图标选择器已关闭")
+    private fun closePicker(app: Context, immediate: Boolean = false) {
+        val root = pickerView ?: return
+        val card = pickerCardView
+        if (immediate) {
+            root.animate().cancel()
+            card?.animate()?.cancel()
+            removeOverlayView(root)
+            if (pickerView === root) {
+                pickerView = null
+                pickerCardView = null
+            }
+            return
         }
+        root.animate().cancel()
+        card?.animate()?.cancel()
+        root.animate()
+            .alpha(0f)
+            .setDuration(150L)
+            .withEndAction {
+                if (pickerView === root) {
+                    removeOverlayView(root)
+                    pickerView = null
+                    pickerCardView = null
+                    Log.i(TAG, "快捷操作新增图标选择器已关闭")
+                }
+            }
+            .start()
+        card?.animate()
+            ?.scaleX(0.97f)
+            ?.scaleY(0.97f)
+            ?.alpha(0f)
+            ?.setDuration(150L)
+            ?.start()
     }
 
     // ---- 持久化与图标解析 ----
@@ -627,8 +844,7 @@ object QuickSidebar {
             val info = pm.getActivityInfo(ComponentName(pkg, cls), 0)
             val label = runCatching { info.loadLabel(pm).toString() }.getOrNull()
                 ?.takeIf { it.isNotBlank() } ?: pkg
-            val icon = runCatching { info.loadIcon(pm) }.getOrNull()
-                ?: pm.defaultActivityIcon
+            val icon = runCatching { info.loadIcon(pm) }.getOrNull() ?: pm.defaultActivityIcon
             AppShortcut(pkg, cls, label, icon)
         }.getOrNull()
     }
@@ -656,10 +872,14 @@ object QuickSidebar {
                 if (gen != generation || appContext !== app) return@post
                 appsLoading = false
                 appShortcuts = list
-                if (panelOpen) refreshPanel(app)
+                if (panelOpen && !panelClosing) refreshPanel(app)
                 if (pickerView != null) {
-                    removeOverlayView(pickerView)
+                    val old = pickerView
+                    old?.animate()?.cancel()
+                    pickerCardView?.animate()?.cancel()
+                    removeOverlayView(old)
                     pickerView = null
+                    pickerCardView = null
                     showPicker(app)
                 }
             }
@@ -681,10 +901,7 @@ object QuickSidebar {
             }
             app.startActivity(intent)
         }.onFailure {
-            Log.w(
-                TAG,
-                "快捷操作启动应用失败 $pkg/$cls：${it.javaClass.simpleName}: ${it.message}",
-            )
+            Log.w(TAG, "快捷操作启动应用失败 $pkg/$cls：${it.javaClass.simpleName}: ${it.message}")
             Toast.makeText(app, "无法启动该应用", Toast.LENGTH_SHORT).show()
         }
     }
@@ -720,6 +937,16 @@ object QuickSidebar {
         color: Int,
         radiusDp: Float,
         strokeColor: Int,
-    ): GradientDrawable =
-        rounded(ctx, color, radiusDp, strokeColor, 1f)
+    ): GradientDrawable = rounded(ctx, color, radiusDp, strokeColor, 1f)
+
+    /** 贴边小箭头：内侧（屏幕左缘）直角，外侧（右边）圆角。 */
+    private fun edgeGlassBackground(ctx: Context): GradientDrawable {
+        val r = 12f * ctx.resources.displayMetrics.density
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(Color.argb(166, 28, 32, 40))
+            cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+            setStroke(dp(ctx, 1), Color.argb(70, 255, 255, 255))
+        }
+    }
 }
