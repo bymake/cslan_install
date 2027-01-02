@@ -3,105 +3,319 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#3157d5" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="theme-color" content="#EA580C" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B1120" media="(prefers-color-scheme: dark)" />
+    <title>WebUSB ADB 在线安装 APK｜智途+ / 通用安装</title>
     <meta
       name="description"
-      content="通过 WebUSB ADB 将本站 APK 直接安装到已开启 USB 调试的 Android 设备。"
+      content="无需安装 ADB 工具或驱动：使用 Chrome / Edge 通过 USB 数据线，将本站「智途+」「通用安装」最新版 APK 直接安装到 Android 手机或车机，并附连接、授权与安装失败的处理方法。"
     />
-    <title>WebUSB ADB Install</title>
+    <meta name="robots" content="index, follow" />
+    <meta name="application-name" content="WebUSB ADB Install" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="WebUSB ADB Install" />
+    <meta property="og:title" content="WebUSB ADB 在线安装 APK｜智途+ / 通用安装" />
+    <meta
+      property="og:description"
+      content="通过 Chrome / Edge 的 WebUSB 功能，将最新版 APK 直接从网页安装到已开启 USB 调试的 Android 设备，无需安装 ADB 工具或驱动。"
+    />
+    <meta property="og:locale" content="zh_CN" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "WebUSB APK 在线安装",
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "Windows, macOS, Linux, Android",
+            "browserRequirements": "需要支持 WebUSB 的 Chromium 内核浏览器（Chrome / Edge），并通过 HTTPS 访问",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" }
+          },
+          {
+            "@type": "HowTo",
+            "name": "如何通过浏览器安装 APK",
+            "step": [
+              {
+                "@type": "HowToStep",
+                "position": 1,
+                "name": "开启 USB 调试",
+                "text": "在 Android 设备上进入 设置 → 关于手机，连续点击「版本号」7 次启用开发者选项，再进入开发者选项打开「USB 调试」。"
+              },
+              {
+                "@type": "HowToStep",
+                "position": 2,
+                "name": "连接数据线",
+                "text": "使用支持数据传输的 USB 线连接设备；安卓车机作为主机时使用 OTG 或 C-to-C 数据线连接目标设备。"
+              },
+              {
+                "@type": "HowToStep",
+                "position": 3,
+                "name": "添加并授权设备",
+                "text": "点击页面上的「添加 USB 设备」，在浏览器弹窗中选择目标设备，并在设备上确认「允许 USB 调试」。"
+              },
+              {
+                "@type": "HowToStep",
+                "position": 4,
+                "name": "开始安装",
+                "text": "点击「开始安装」，保持设备解锁亮屏，等待页面显示安装成功。"
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "页面提示「当前浏览器不支持」怎么办？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "改用桌面端 Chrome / Edge 或 Android Chrome 打开本页，确认地址以 https:// 开头；微信、QQ 等内置浏览器、Safari、Firefox 及 iOS 设备不支持 WebUSB。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "点击「添加 USB 设备」没有弹出选择窗口怎么办？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "浏览器要求设备选择必须由页面按钮点击直接发起：直接点击「添加 USB 设备」重试，确认使用 HTTPS 访问且未禁用本站点的 USB 权限，必要时刷新页面后重新操作。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "提示「USB 接口无法打开」或「设备正被其他 ADB 程序占用」怎么办？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "关闭 adb.exe（或执行 adb kill-server）、Android Studio、手机助手、车机调试与投屏工具，拔掉数据线重新插入后再点击「添加 USB 设备」，同一时间只保留一个本安装页。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "选择列表中没有设备，或提示「目标设备尚未授权 USB 调试」怎么办？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "解锁设备并保持亮屏，确认已开启 USB 调试；插线后将 USB 用途切换为传输文件 / MTP；设备弹出授权提示时勾选「始终允许」并确定。仍无法识别时更换支持数据传输的线缆或 USB 接口。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "提示「新 APK 与设备上已安装应用的签名不一致」怎么办？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "「通用安装」（公签）与「智途+」（平台签）签名不同，需先在设备上卸载旧版本（应用数据会被清空），再回到本页安装。若提示「不允许降级安装」，说明设备上的版本高于服务器版本，属于正常保护。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "提示存储空间不足、Android 版本过低、CPU 架构不支持或 APK 损坏怎么办？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "清理设备存储（建议预留安装包 2 倍以上的空间）后重试；系统版本低于应用要求或 CPU 架构不支持时该版本无法安装，需更换对应渠道或版本的安装包；提示 APK 损坏时刷新页面重新下载。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "提示「安装被系统或厂商策略阻止」怎么办？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "保持设备解锁亮屏，在安装过程中留意设备上的确认弹窗并选择继续安装或允许；部分厂商系统需要在设置中开启「USB 安装」类开关，或关闭纯净模式 / 安全守护后重试。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "提示「USB 设备已断开，安装可能已中断」怎么办？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "重新插好数据线，点击「添加 USB 设备」重新授权后再点击「开始安装」。安装为覆盖式，重复安装没有副作用；过程中不要拔线、锁屏或切换页面。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
     <script type="module" crossorigin src="./assets/index-DhAV5_TI.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DcqmxBos.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-AppTheme01.css" />
   </head>
   <body>
-    <main class="shell">
-      <header class="topbar">
-        <a class="brand" href="./" aria-label="WebUSB ADB Install 首页">
-          <span class="brand-mark" aria-hidden="true">A</span>
-          <span>WebUSB <strong>ADB Install</strong></span>
+    <header class="topbar">
+      <div class="shell topbar-inner">
+        <a class="brand" href="./" aria-label="WebUSB ADB Install">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M10.35 3.7a1.65 1.65 0 0 1 3.3 0v5.75h2.7c.92 0 1.43 1.03.83 1.74l-4.6 5.4a1.1 1.1 0 0 1-1.66 0l-4.6-5.4c-.6-.71-.09-1.74.83-1.74h3.2V3.7Z"/>
+              <path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" d="M5.1 14.6v2.5a2.4 2.4 0 0 0 2.4 2.4h9a2.4 2.4 0 0 0 2.4-2.4v-2.5"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>WebUSB ADB Install</strong>
+            <span>在线 APK 安装工具</span>
+          </span>
         </a>
         <span id="supportBadge" class="support-badge">正在检查浏览器</span>
+      </div>
+    </header>
+
+    <main class="shell">
+      <header class="page-head">
+        <p class="eyebrow">WEBUSB · APK 在线安装</p>
+        <h1>浏览器在线安装 Android APK</h1>
+        <p class="lede">
+          通过 Chrome / Edge 的 WebUSB 功能，将服务器上的最新安装包直接写入已开启 USB 调试的 Android 设备，无需安装 ADB 工具、USB 驱动或手机助手。
+        </p>
       </header>
 
-      <section class="hero" aria-labelledby="pageTitle">
-        <p class="eyebrow">DIRECT ANDROID INSTALL</p>
-        <h1 id="pageTitle">连接设备，<br />直接安装应用。</h1>
-        <p class="hero-copy">
-          无需安装 ADB 工具。安装包只从本站读取，通过浏览器直接传输到已开启 USB 调试的 Android 设备。
-        </p>
-      </section>
-
-      <section class="installer" aria-label="APK 安装器">
-        <div class="app-summary">
-          <div id="appIcon" class="app-icon" aria-hidden="true">APK</div>
-          <div class="app-copy">
-            <p class="section-label">待安装应用</p>
-            <h2 id="appName">正在读取应用清单…</h2>
-            <p id="appMeta" class="muted">apps/app.json</p>
-          </div>
-        </div>
-
-        <div id="notice" class="notice hidden" role="alert"></div>
-
-        <div class="device-block">
-          <div class="field-heading">
-            <label for="deviceSelect">目标设备</label>
-            <button id="addDeviceButton" class="text-button" type="button">添加 USB 设备</button>
-          </div>
-          <select id="deviceSelect" disabled>
-            <option>尚未授权设备</option>
-          </select>
-          <p id="deviceHint" class="field-hint">
-            点击安装后选择设备。首次连接时，请在目标手机上允许 USB 调试。
-          </p>
-        </div>
-
-        <button id="installButton" class="install-button" type="button" disabled>
-          <span id="installButtonText">准备中</span>
-          <span class="button-arrow" aria-hidden="true">→</span>
-        </button>
-
-        <div id="progressPanel" class="progress-panel" aria-live="polite">
-          <div class="status-line">
-            <span id="statusIcon" class="status-icon" aria-hidden="true"></span>
-            <div>
-              <p id="statusTitle" class="status-title">等待操作</p>
-              <p id="statusDetail" class="status-detail">支持 Windows Chrome / Edge 和 Android Chrome</p>
+      <!-- 工具区：左侧三步操作，右侧步骤说明与连接检查 -->
+      <div class="workspace">
+        <section class="installer" aria-label="APK 安装器">
+          <!-- 1 待安装应用 -->
+          <div class="step">
+            <div class="step-head"><span class="step-no">1</span><h3 class="step-title">待安装应用</h3></div>
+            <div class="app-summary">
+              <div id="appIcon" class="app-icon" aria-hidden="true">APK</div>
+              <div class="app-copy">
+                <h2 id="appName">正在读取应用清单…</h2>
+                <p id="appMeta" class="muted">apps/app.json</p>
+              </div>
             </div>
-            <span id="progressText" class="progress-text"></span>
+            <div id="notice" class="notice hidden" role="alert"></div>
           </div>
-          <div id="progressTrack" class="progress-track hidden" aria-hidden="true">
-            <div id="progressBar" class="progress-bar"></div>
+
+          <!-- 2 连接设备 -->
+          <div class="step device-block">
+            <div class="step-head"><span class="step-no">2</span><h3 class="step-title"><label for="deviceSelect">连接目标设备</label></h3></div>
+            <div class="device-row">
+              <select id="deviceSelect" disabled>
+                <option>尚未授权设备</option>
+              </select>
+              <button id="addDeviceButton" class="device-add-button" type="button">添加 USB 设备</button>
+            </div>
+            <p id="deviceHint" class="field-hint">
+              点击「添加 USB 设备」后在浏览器弹窗中选择设备；首次连接时请在设备上允许 USB 调试。
+            </p>
           </div>
+
+          <!-- 3 安装 -->
+          <div class="step install-step">
+            <div class="step-head"><span class="step-no">3</span><h3 class="step-title">开始安装</h3></div>
+            <button id="installButton" class="install-button" type="button" disabled>
+              <span id="installButtonText">准备中</span>
+              <span class="button-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <div id="progressPanel" class="progress-panel" aria-live="polite">
+              <div class="status-line">
+                <span id="statusIcon" class="status-icon" aria-hidden="true"></span>
+                <div class="status-copy">
+                  <p id="statusTitle" class="status-title">等待操作</p>
+                  <p id="statusDetail" class="status-detail">选择目标设备后开始安装</p>
+                </div>
+                <span id="progressText" class="progress-text"></span>
+              </div>
+              <div id="progressTrack" class="progress-track hidden" aria-hidden="true">
+                <div id="progressBar" class="progress-bar"></div>
+              </div>
+            </div>
+
+            <details id="technicalDetails" class="technical-details hidden">
+              <summary>技术详情（反馈问题时请附上）</summary>
+              <pre id="technicalText"></pre>
+            </details>
+          </div>
+        </section>
+
+        <aside class="side" aria-label="安装说明">
+          <div class="side-card">
+            <section class="side-block">
+              <h2 class="side-title">安装步骤</h2>
+              <ol class="quick-steps">
+                <li><b>开启 USB 调试</b>：设置 → 关于手机 → 连点「版本号」7 次，开启开发者选项后启用「USB 调试」。</li>
+                <li><b>连接数据线</b>：用支持数据传输的 USB 线连接设备；车机作为主机时使用 OTG / C-to-C 线。</li>
+                <li><b>添加并授权</b>：点「添加 USB 设备」，在弹窗中选择设备，并在设备上允许调试。</li>
+                <li><b>开始安装</b>：点「开始安装」并保持设备解锁亮屏，等待显示「安装成功」。</li>
+              </ol>
+            </section>
+
+            <section class="side-block">
+              <h2 class="side-title">连接前检查</h2>
+              <ul class="quick-fixes">
+                <li><b>浏览器</b>：桌面 Chrome / Edge 或 Android Chrome，需 HTTPS 访问。</li>
+                <li><b>数据线</b>：使用数据线，不用纯充电线；直连 USB 口，少用扩展坞。</li>
+                <li><b>USB 占用</b>：关闭 adb.exe、手机助手与投屏程序后重新插线。</li>
+              </ul>
+            </section>
+
+            <section class="side-block">
+              <h2 class="side-title">安装说明</h2>
+              <p class="side-text">本页始终为当前渠道最新版，同签名可直接覆盖安装；「通用安装」（公签）与「智途+」（平台签）互换前需卸载旧版，数据会被清空。</p>
+            </section>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 常见问题与故障排查 -->
+      <section class="help" aria-labelledby="helpTitle">
+        <div class="help-head">
+          <h2 id="helpTitle">常见问题与故障排查</h2>
+          <p>安装过程中出现异常时，可先对照页面上的错误提示查找原因与处理方式；完整日志可在「技术详情」中展开查看。</p>
         </div>
 
-        <details id="technicalDetails" class="technical-details hidden">
-          <summary>技术详情</summary>
-          <pre id="technicalText"></pre>
-        </details>
-      </section>
+        <div class="help-grid">
+          <article class="help-item">
+            <h3><span class="help-no">01</span>页面提示「当前浏览器不支持」</h3>
+            <p>页面显示「当前环境没有可用的 WebUSB」，或提示请使用 Windows Chrome / Edge、Android Chrome 打开，说明当前浏览器或访问协议不满足 WebUSB 的要求。</p>
+            <p class="fix"><b>处理：</b>改用桌面端 Chrome / Edge 或 Android Chrome 打开本页，确认地址以 <code>https://</code> 开头。微信、QQ 等内置浏览器、Safari、Firefox 及 iOS 设备不支持 WebUSB。</p>
+          </article>
 
-      <section class="requirements" aria-label="使用条件">
-        <div>
-          <span class="requirement-number">01</span>
-          <h3>打开 USB 调试</h3>
-          <p>目标 Android 设备需开启开发者选项和 USB 调试，并保持屏幕可操作。</p>
-        </div>
-        <div>
-          <span class="requirement-number">02</span>
-          <h3>连接数据线与 OTG</h3>
-          <p>电脑使用 USB 数据线；Android 主机使用 OTG 或 C-to-C 数据线连接另一台设备。</p>
-        </div>
-        <div>
-          <span class="requirement-number">03</span>
-          <h3>关闭 ADB 占用</h3>
-          <p>如果无法连接，请关闭 adb.exe、Android Studio、手机助手等占用 USB 的程序。</p>
+          <article class="help-item">
+            <h3><span class="help-no">02</span>点击「添加 USB 设备」没有弹出选择窗口</h3>
+            <p>页面提示「浏览器阻止了 USB 访问」。浏览器要求设备选择必须由页面按钮的点击直接发起，脚本或自动触发会被拦截。</p>
+            <p class="fix"><b>处理：</b>直接点击页面上的「添加 USB 设备」按钮重试；确认通过 HTTPS 访问且未禁用本站点的 USB 权限，必要时刷新页面后重新操作。</p>
+          </article>
+
+          <article class="help-item">
+            <h3><span class="help-no">03</span>提示「USB 接口无法打开」或「设备正被其他 ADB 程序占用」</h3>
+            <p>设备接口被其他程序占用，或 USB 连接在打开过程中被中断，这是最常见的连接失败原因。</p>
+            <p class="fix"><b>处理：</b>关闭 adb.exe（或执行 <code>adb kill-server</code>）、Android Studio、手机助手、车机调试与投屏工具，拔掉数据线重新插入后再次点击「添加 USB 设备」。同一时间只保留一个本安装页。</p>
+          </article>
+
+          <article class="help-item">
+            <h3><span class="help-no">04</span>选择列表中没有设备，或提示「目标设备尚未授权 USB 调试」</h3>
+            <p>设备未被识别、尚未授权调试，或处于离线状态。</p>
+            <p class="fix"><b>处理：</b>解锁设备并保持亮屏，确认已开启「USB 调试」；插线后将设备上的 USB 用途切换为「传输文件 / MTP」；弹出授权提示时勾选「始终允许」并确定。仍无法识别时，更换支持数据传输的线缆或 USB 接口。</p>
+          </article>
+
+          <article class="help-item">
+            <h3><span class="help-no">05</span>提示「新 APK 与设备上已安装应用的签名不一致」或「不允许降级安装」</h3>
+            <p>签名不一致通常是因为设备上装的是另一渠道的版本（「通用安装」公签版与「智途+」平台签版）；「不允许降级安装」说明设备上的版本高于服务器版本。</p>
+            <p class="fix"><b>处理：</b>签名不一致时，先在设备上卸载旧版本（应用数据会被清空），再回到本页重新安装。降级被拒绝属于系统正常保护，本页已是服务器最新版，无法安装更旧的版本。</p>
+          </article>
+
+          <article class="help-item">
+            <h3><span class="help-no">06</span>提示存储空间不足、Android 版本过低、CPU 架构不支持或 APK 损坏</h3>
+            <p>这类失败发生在写入前的校验阶段，说明安装包与当前设备不匹配或设备空间不足。</p>
+            <p class="fix"><b>处理：</b>清理设备存储（建议预留安装包 2 倍以上的空间）后重试；系统版本低于应用要求或 CPU 架构不支持时，该版本无法安装，需要改用对应渠道或版本的安装包；提示 APK 损坏时刷新页面重新下载。</p>
+          </article>
+
+          <article class="help-item">
+            <h3><span class="help-no">07</span>提示「安装被系统或厂商策略阻止」</h3>
+            <p>APK 已传输到设备，但系统的安装确认界面被拦截或等待超时。</p>
+            <p class="fix"><b>处理：</b>保持设备解锁亮屏，安装过程中留意设备上的确认弹窗并选择「继续安装 / 允许」；部分厂商系统需要在设置中开启「USB 安装」类开关（如小米需登录账号并允许 USB 安装），或关闭「纯净模式 / 安全守护」后重试。</p>
+          </article>
+
+          <article class="help-item">
+            <h3><span class="help-no">08</span>提示「USB 设备已断开，安装可能已中断」</h3>
+            <p>安装或传输过程中连接被断开，进度会停止。</p>
+            <p class="fix"><b>处理：</b>重新插好数据线，点击「添加 USB 设备」重新授权后再点击「开始安装」。安装为覆盖式，重复安装没有副作用；过程中不要拔线、锁屏或切换页面。</p>
+          </article>
         </div>
       </section>
 
       <footer>
-        <span>单 APK · 单设备 · 覆盖升级</span>
-        <span>纯 WebUSB，不支持网络 ADB</span>
+        <span>单 APK · 单设备 · 覆盖升级 · 纯 WebUSB，不支持网络 ADB</span>
+        <span>WebUSB ADB Install · Cslan</span>
       </footer>
     </main>
   </body>
