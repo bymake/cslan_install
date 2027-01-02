@@ -48,7 +48,7 @@ import kotlin.math.hypot
  * 左侧整条边缘透明热区，点击箭头或任意位置向右滑动唤出。
  * 滑动唤出：箭头彻底隐藏，面板缓慢从左画出，图标由模糊渐变为清晰。
  * 点击唤出：箭头淡出、面板从箭头原尺寸连续平滑长成完整面板，图标由模糊渐变为清晰。
- * 面板最多完整显示 9 个槽位（8 个快捷图标 + 底部固定加号），无半截图标；第 5 槽正好在屏幕中心/箭头位置。
+ * 面板最多完整显示 9 个槽位，无半截图标；加号位于列表最下端并随列表滚动；第 5 槽正好在屏幕中心/箭头位置。
  * 长按图标进入抖动编辑态：所有图标轻微抖动、屏幕中心显示垃圾桶；按住图标可拖动排序，拖到垃圾桶松手删除。
  * 点击面板外空白：编辑态先退出编辑，常态收回面板。
  * 关闭快捷操作开关：彻底移除所有悬浮窗、编辑层与动画，立即完全关闭。
@@ -67,8 +67,8 @@ object QuickSidebar {
     private const val MAX_VISIBLE_SLOTS = 9
     private const val ARROW_WIDTH_DP = 22
     private const val ARROW_HEIGHT_DP = 62
-    private const val TRASH_SIZE_DP = 68
-    private const val TRASH_HOT_RADIUS_DP = 58
+    private const val TRASH_SIZE_DP = 96
+    private const val TRASH_HOT_RADIUS_DP = 82
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -539,7 +539,7 @@ object QuickSidebar {
         arrowParams = null
     }
 
-    /** 固定 9 槽上限：最多完整显示 8 个快捷图标 + 底部 1 个加号槽，无半截图标；超出可滚动。屏幕较矮时等比压缩行高，仍尽量完整显示 9 槽。 */
+    /** 固定 9 槽上限：最多完整显示 9 个列表项（快捷图标依次排列，加号位于列表最下端，随列表一起滚动）；屏幕较矮时等比压缩行高。 */
     private fun panelMetrics(app: Context, entryCount: Int): PanelMetrics {
         val screenHeight = app.resources.displayMetrics.heightPixels
         val maxPanelHeight = (screenHeight - dp(app, 24) * 2).coerceAtLeast(dp(app, 36))
@@ -552,10 +552,10 @@ object QuickSidebar {
             .coerceAtLeast(dp(app, 28))
         val desiredSlots = entryCount + 1
         val totalSlots = desiredSlots.coerceIn(1, maxSlots)
-        val entryRows = (totalSlots - 1).coerceAtMost(entryCount).coerceAtLeast(0)
+        val panelHeight = totalSlots * rowHeight
         return PanelMetrics(
-            panelHeight = totalSlots * rowHeight,
-            entryAreaHeight = entryRows * rowHeight,
+            panelHeight = panelHeight,
+            entryAreaHeight = panelHeight,
             totalSlots = totalSlots,
             rowHeight = rowHeight,
             iconSize = iconSize,
@@ -927,6 +927,14 @@ object QuickSidebar {
             icons.add(iconView to entry)
             column.addView(iconView)
         }
+        val plusRow = buildPlusRow(app, metrics)
+        column.addView(
+            plusRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                metrics.rowHeight,
+            ),
+        )
         scroll.addView(
             column,
             FrameLayout.LayoutParams(
@@ -940,15 +948,6 @@ object QuickSidebar {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 metrics.entryAreaHeight,
                 Gravity.TOP,
-            ),
-        )
-        val plusRow = buildPlusRow(app, metrics)
-        outer.addView(
-            plusRow,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                metrics.rowHeight,
-                Gravity.BOTTOM,
             ),
         )
         return PanelViews(outer, scroll, column, plusRow, icons)
