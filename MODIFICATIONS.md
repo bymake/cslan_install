@@ -9,7 +9,6 @@ This repository is based on
 
 ## Changes / 当前改动
 
-- **品牌与渠道**：应用名称、图标与包名已独立；发行渠道为 `app.cslan.install.public`（公签版）与 `app.cslan.install.private.ad`（智途爱东平台签版）。
 - **单 APK 三模式**：支持电视版（TV）/ 手机版（PHONE）/ 车机版（CAR），首次启动由用户显式选择，设置页可切换。
 - **车机高级模块（仅 CAR 模式）**：本机执行方向盘媒体键派发、按键映射、自启动、保活、无障碍与通知使用权通道等功能。
 - **内置 HiCar**：基于 [GGBondLab/OpenHC](https://github.com/GGBondLab/OpenHC)（GPL-3.0）集成，来源与许可证说明见 `openhc/THIRD_PARTY_NOTICES.md`。
